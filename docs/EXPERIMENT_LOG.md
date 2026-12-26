@@ -7,8 +7,8 @@ Back to the [README](../README.md). Final numbers: [RESULTS.md](RESULTS.md). Rat
 | Change | Outcome |
 |---|---|
 | Script and PPO correction, first camera estimate only | Script 39 %, best of four PPO runs 19.5 %. Most failures came from a camera error the policy cannot see |
-| Wrist close-up before each descent, slower touchdown | Script [93 %](../results/tower_scripted_noisy.json), PPO (`tower_v5`) [78 %](../results/tower_residual_noisy.json) on the photo sizes |
-| Blocks measured in the lab, 500k more steps | Script [91.5 %](../results/tower_scripted_measured.json), PPO (`tower_v6`) [83 %](../results/tower_residual_measured.json) |
+| Wrist close-up before each descent, slower touchdown | Script [93 %](../results/2026-11/tower_scripted_noisy.json), PPO (`tower_v5`) [78 %](../results/2026-11/tower_residual_noisy.json) on the photo sizes |
+| Blocks measured in the lab, 500k more steps | Script [91.5 %](../results/2026-11/tower_scripted_measured.json), PPO (`tower_v6`) [83 %](../results/2026-11/tower_residual_measured.json) |
 
 Lessons:
 
@@ -37,20 +37,24 @@ Two simulator bugs were fixed on 8 November, after these runs. MuJoCo derives th
 
 | Run | What happened | Change |
 |---|---|---|
-| `41035915` | Demonstrations in the buffer only: from 1M to 2M steps, starts at the grasp went from 27/40 to 1/40 | Actor starts as a copy of the script; cloning term during training |
-| `41037952` | It closed the gripper on the clock, not on the block | No elapsed time in the observation |
-| `41037952` | It placed the first block 79 % of the time and the second 1 %, having only seen the second start on a tower built by the reset | The second block often follows the policy's own first one |
-| `41085727` | From the descent onto the tower, sampled actions placed 30/30 and the mean action 2/30: the mean kept the gripper closed | Gripper std capped, gripper left out of the cloning term |
-| `41097733` | Open over the tower looks the same before and after a placement: it closed on nothing, flew to the tower and hovered | Flag set once the gripper has closed on the block |
-| `41150365` | 0 to 7.5 % full towers: it had never started over the tower, where its own first placement ends | Half the episodes start there |
-| `41216771` | [50 % at 4M steps, 9 % at 7M](../results/tower_sac_eval.json) on random blocks: the 3M replay buffer had wrapped and the critic loss doubled. On the measured blocks, the palm pressed the 80 mm block into the table | Buffer of 12M, best checkpoint kept, higher grasp on tall blocks |
-| `41283256` | Best checkpoint 36 % measured, 43 % random. The final model stopped on 100 and 97 of 100 first blocks: the entropy term cost 4 to 7 over the critic's horizon, more than the 3 of a protective stop, so stopping early looked cheap | No entropy in the critic's target |
-| `41577803` | [60 % measured, 71 % random](../results/tower_sac_lite_eval.json) at 3M steps; 10 % and 30 % at the end | None: this is the published policy |
+| SAC-1 | Demonstrations in the buffer only: from 1M to 2M steps, starts at the grasp went from 27/40 to 1/40 | Actor starts as a copy of the script; cloning term during training |
+| SAC-2 | It closed the gripper on the clock, not on the block | No elapsed time in the observation |
+| SAC-2 | It placed the first block 79 % of the time and the second 1 %, having only seen the second start on a tower built by the reset | The second block often follows the policy's own first one |
+| SAC-3 | From the descent onto the tower, sampled actions placed 30/30 and the mean action 2/30: the mean kept the gripper closed | Gripper std capped, gripper left out of the cloning term |
+| SAC-4 | Open over the tower looks the same before and after a placement: it closed on nothing, flew to the tower and hovered | Flag set once the gripper has closed on the block |
+| SAC-5 | 0 to 7.5 % full towers: it had never started over the tower, where its own first placement ends | Half the episodes start there |
+| SAC-6 | [50 % at 4M steps, 9 % at 7M](../results/2026-11/tower_sac_eval.json) on random blocks: the 3M replay buffer had wrapped and the critic loss doubled. On the measured blocks, the palm pressed the 80 mm block into the table | Buffer of 12M, best checkpoint kept, higher grasp on tall blocks |
+| SAC-7 | Best checkpoint 36 % measured, 43 % random. The final model stopped on 100 and 97 of 100 first blocks: the entropy term cost 4 to 7 over the critic's horizon, more than the 3 of a protective stop, so stopping early looked cheap | No entropy in the critic's target |
+| SAC-8 | [60 % measured, 71 % random](../results/2026-11/tower_sac_lite_eval.json) at 3M steps; 10 % and 30 % at the end | None: this is the published policy |
 
 The late drop is still there. In the last run it came while the entropy coefficient rose from 0.005 to 0.018. The cause is open.
 
 Tried and left off by default: cloning only where the critic prefers the script (`--q-filter`), and maximizing Q at the mean action as well (`--det`), which broke every phase within 60k steps.
 
+## World model, not evaluated
+
+[`world_model.py`](../scripts/world_model.py) plans with the cross-entropy method in a learned model instead of training a policy. It has only had short test runs, so there is no result to report.
+
 ## Pen task, 1 November 2026
 
-[SIMULATION_NOTES.md](SIMULATION_NOTES.md).
+[PEN_TASK.md](PEN_TASK.md#what-the-simulation-taught-me).

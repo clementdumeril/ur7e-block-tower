@@ -1,6 +1,6 @@
 """Evaluate the pen grasp, scripted or learned: success rate, overall and per support.
 
-python scripts/pen/evaluate.py --scripted --episodes 300 --out results/scripted_noisy.json
+python scripts/pen/evaluate.py --scripted --episodes 300 --out results/pen/scripted_noisy.json
 python scripts/pen/evaluate.py --policy runs/residual --episodes 300 --video runs/residual/grasp.mp4
 """
 

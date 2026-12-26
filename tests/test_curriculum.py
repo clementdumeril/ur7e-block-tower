@@ -1,3 +1,4 @@
+import mujoco
 import numpy as np
 
 from ur7e_tower.config import TowerConfig
@@ -39,6 +40,15 @@ def test_restored_state_continues_the_same_way(env):
     env.reset(seed=7)
     restore(env, state)
     np.testing.assert_allclose([env.step(a)[0] for a in actions], first, atol=1e-6)
+
+
+def test_restore_forgets_a_diverged_episode(env):
+    env.reset(seed=6)
+    state = snapshot(env)
+    env.data.warning.number[mujoco.mjtWarning.mjWARN_BADQACC] = 1
+    assert env.step(np.zeros(5))[4].get("unstable")
+    restore(env, state)
+    assert not env.step(np.zeros(5))[4].get("unstable")
 
 
 def test_stage_one_follows_the_policys_own_stage_zero():

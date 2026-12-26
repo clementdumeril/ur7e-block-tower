@@ -1,5 +1,5 @@
-# tower_sac_41577803: end-to-end SAC-Lite with scripted demonstrations, 32 cores.
-# Result: results/tower_sac_lite_eval.json
+# tower_sac: end-to-end SAC-Lite with scripted demonstrations, 32 cores.
+# Result: results/tower/sac_measured.json, sac_random.json
 train:
   timesteps: 30000000
   max_minutes: 780    # reached first, at 8.9M steps

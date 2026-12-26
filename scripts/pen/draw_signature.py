@@ -1,6 +1,6 @@
 """Grasp the pen (scripted or learned), turn it tip-down, draw a signature and score it.
 
-python scripts/pen/draw_signature.py --video results/signature.mp4
+python scripts/pen/draw_signature.py --video results/pen/signature.mp4
 python scripts/pen/draw_signature.py --policy runs/residual --strokes examples/my_signature.json --out runs/mine
 """
 
@@ -33,7 +33,7 @@ def parse():
     ap.add_argument("--pad-torsion", type=float, default=0.03, help="torsional friction of the pads, m")
     ap.add_argument("--noslip", type=int, default=10, help="MuJoCo noslip iterations while drawing")
     ap.add_argument("--seed", type=int, default=0, help="of the first grasp")
-    ap.add_argument("--out", type=Path, default=Path("results/signature"), help="writes <out>.json and <out>.png")
+    ap.add_argument("--out", type=Path, default=Path("results/pen/signature"), help="writes <out>.json and <out>.png")
     ap.add_argument("--video", type=Path, help="mp4 file")
     return ap.parse_args()
 

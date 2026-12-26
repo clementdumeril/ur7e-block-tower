@@ -1,5 +1,5 @@
 # tower_v5: residual PPO on the block sizes estimated from a photo.
-# Result: results/tower_residual_noisy.json
+# Result: results/tower/residual_photo.json
 train:
   task: tower
   residual: true

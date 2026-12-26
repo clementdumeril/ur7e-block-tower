@@ -1,9 +1,9 @@
-"""Write the pen grasp success table, with 95 % Wilson intervals, from the evaluation summaries in results/.
+"""Write the pen grasp success table, with 95 % Wilson intervals, from the evaluation summaries in results/pen/.
 
 python scripts/success_table.py
 
-Reads results/{scripted,residual}_{noisy,noiseless}.json (scripts/pen/evaluate.py --out) and writes
-results/success_table.md.
+Reads results/pen/{scripted,residual}_{noisy,noiseless}.json (scripts/pen/evaluate.py --out) and writes
+results/pen/success_table.md.
 """
 
 import argparse
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ur7e_tower.evaluation import wilson
 
-RESULTS = Path(__file__).resolve().parents[1] / "results"
+RESULTS = Path(__file__).resolve().parents[1] / "results" / "pen"
 ROWS = {"scripted": "Scripted grasp (baseline)", "residual": "PPO residual on the scripted grasp"}
 SUPPORTS = ("bottle", "post", "bridge")
 

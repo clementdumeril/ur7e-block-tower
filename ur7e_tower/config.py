@@ -77,7 +77,7 @@ class TowerConfig:
     target_hi: tuple = (0.75, 0.35, 0.45)
 
     # Blocks, bottom to top: (width, height) with a square footprint. These defaults were estimated from a photo;
-    # MEASURED_BLOCKS below are the real ones. The base is wider than the 50 mm Hand-E stroke, so it never moves.
+    # MEASURED_BLOCKS below are the real ones. The base is as wide as the 50 mm Hand-E stroke, so it never moves.
     base_size: tuple = (0.050, 0.050)
     mid_size: tuple = (0.040, 0.050)
     top_size: tuple = (0.035, 0.040)

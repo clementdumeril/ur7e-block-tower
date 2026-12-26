@@ -53,7 +53,7 @@ def test_clones_the_script_then_trains_with_the_cloning_term(start, demo):
     assert model.replay_buffer.last_n_demo == 16
 
 
-def test_critic_target_leaves_the_entropy_out_by_default(start, demo):
+def test_critic_target_leaves_the_entropy_out_without_backup(start, demo):
     """The target depends on alpha only with entropy_backup (plain SAC)."""
     def targets(backup):
         model = make_model(DemoSAC, start, demo, demo_ratio=1.0, entropy_backup=backup)

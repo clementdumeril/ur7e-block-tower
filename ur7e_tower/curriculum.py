@@ -46,8 +46,8 @@ def snapshot(e: TowerEnv) -> dict:
 
 
 def restore(e: TowerEnv, s: dict):
-    """Puts the env back in a snapshot(), config included. MuJoCo's warning counters are left as they are, so after
-    a diverged episode the restored ones end at once, until the next plain reset or replay."""
+    """Puts the env back in a snapshot(), config included. Clears MuJoCo's warning counters: the env reads them to
+    detect a diverged simulation, and a warning of the previous episode would end this one at its first step."""
     for f, v in s["model"].items():
         getattr(e.model, f)[:] = v
     for f, v in s["data"].items():
@@ -55,6 +55,7 @@ def restore(e: TowerEnv, s: dict):
     e.data.time = s["time"]
     for k, v in s["attrs"].items():
         setattr(e, k, copy.deepcopy(v))
+    e.data.warning.number[:] = 0
     mujoco.mj_forward(e.model, e.data)
 
 

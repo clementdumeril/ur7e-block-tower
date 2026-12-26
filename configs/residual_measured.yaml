@@ -1,5 +1,5 @@
 # tower_v6: tower_v5 fine-tuned on the measured blocks.
-# Result: results/tower_residual_measured.json
+# Result: results/tower/residual_measured.json
 # The original run had no palm_above_top, added later for the 80 mm block; here it keeps its default.
 train:
   task: tower
@@ -12,4 +12,4 @@ env:
   base_size: [0.05, 0.05]  # (width, height), m
   mid_size: [0.04, 0.08]
   top_size: [0.035, 0.03]
-  start_over_target: 0.0
+  start_over_target: 0.0  # training only: scripts/evaluate.py sets its own

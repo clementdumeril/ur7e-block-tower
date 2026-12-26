@@ -240,7 +240,7 @@ def step_target(pos, yaw: float, action, cfg: SimConfig, max_step: float = math.
 
 
 def sim_start(held_center, held_height: float, tallest_top: float, cfg: SimConfig) -> np.ndarray:
-    """Start TCP as TowerEnv._randomize draws it, without the random part: over the held block, the middle of
+    """Start TCP as TowerEnv._place_arm draws it, without the random part: over the held block, the middle of
     start_above over the highest block."""
     z = tallest_top + TIP_BELOW_TCP + float(np.mean(cfg.start_above))
     return np.clip(np.array([held_center[0], held_center[1], z]), cfg.target_lo, cfg.target_hi)

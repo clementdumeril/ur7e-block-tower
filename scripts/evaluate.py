@@ -1,11 +1,12 @@
 """Evaluate tower building: success of each placement, and of the full tower with the two placements chained.
 
 python scripts/evaluate.py --scripted --episodes 200
-python scripts/evaluate.py --policy runs/tower_v6 --episodes 200 --out results/tower_v6.json
+python scripts/evaluate.py --policy runs/tower_v6 --episodes 200 --out runs/tower_v6.json
 python scripts/evaluate.py --policy runs/tower_sac/best --episodes 100 --blocks random --video runs/tower.mp4
 python scripts/evaluate.py --policy runs/tower_sac --phases --episodes 50
 
-A policy runs in the environment of its own config.json (ur7e_tower/checkpoints.py).
+A policy runs in the environment of its own config.json (ur7e_tower/checkpoints.py), with the start positions of the
+benchmark: half of the episodes start over the tower.
 """
 
 import argparse
@@ -46,6 +47,8 @@ def parse():
 
 
 def eval_config(args, cfg: TowerConfig) -> TowerConfig:
+    """The config of the run with the start positions of the benchmark, the same for every policy."""
+    cfg.start_over_target = TowerConfig.start_over_target
     if args.noiseless:
         cfg = cfg.noiseless()
     for name in ("pos_noise", "yaw_noise", "wrist_pos_noise", "wrist_yaw_noise"):

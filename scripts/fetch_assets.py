@@ -23,8 +23,9 @@ def main():
         print("already there:", DEST / MODEL)
         return
     DEST.mkdir(parents=True, exist_ok=True)
-    git("init", "-q")
-    git("remote", "add", "origin", URL)
+    if not (DEST / ".git").exists():  # an interrupted download can be run again
+        git("init", "-q")
+        git("remote", "add", "origin", URL)
     git("sparse-checkout", "set", MODEL)
     git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", COMMIT)
     git("checkout", "-q", COMMIT)  # downloads the files of this one model

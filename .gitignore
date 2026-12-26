@@ -9,10 +9,10 @@ runs/*
 runs/tower_v6/*
 !runs/tower_v6/config.json
 !runs/tower_v6/policy.npz
-results/*.mp4
+results/**/*.mp4
 assets/lab/
 MUJOCO_LOG.TXT
-results/*.log
+results/**/*.log
 *.egg-info/
 build/
 .ruff_cache/

@@ -1,0 +1,28 @@
+{
+  "source": "scripted",
+  "commit": "a294ae3",
+  "seed": 10000,
+  "noiseless": false,
+  "noise_scale": 1.0,
+  "wrist_camera": false,
+  "blocks": "photo",
+  "towers": 200,
+  "full_tower": 0.595,
+  "full_tower_ci95": [
+    0.526,
+    0.661
+  ],
+  "stage0_success": 0.725,
+  "stage1_success": 0.8206896551724138,
+  "place_err_mm": [
+    4.07,
+    4.03
+  ],
+  "mean_height_cm": 11.79,
+  "failures": {
+    "stage0:stop": 40,
+    "stage1:timeout": 21,
+    "stage0:timeout": 15,
+    "stage1:stop": 5
+  }
+}

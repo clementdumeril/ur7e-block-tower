@@ -18,7 +18,8 @@ setup(
     zip_safe=True,
     maintainer="Clement Dumeril",
     maintainer_email="clementdumeril@gmail.com",
-    description="Scripted three-block tower on the lab UR7e with a Robotiq Hand-E and a wrist RealSense",
+    url="https://github.com/clementdumeril/ur7e-block-tower",
+    description="Block tower on a UR7e with a Robotiq Hand-E: perception, scripted stack and residual PPO policy",
     license="MIT",
     tests_require=["pytest"],
     entry_points={

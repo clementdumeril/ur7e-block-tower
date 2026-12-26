@@ -3,21 +3,34 @@ stage run in closed loop against an arm that tracks the command exactly. With Mu
 observation, the wrist trigger and the target update are also checked against TowerEnv itself."""
 
 import math
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
+from tower_ros.geometry import BlockEstimate, ToolPose
+from tower_ros.policy import (
+    MAX_OPEN,
+    OBS_CENTER,
+    TIP_BELOW_TCP,
+    GripperModel,
+    NumpyPolicy,
+    PolicyFrame,
+    SimConfig,
+    StageState,
+    closing_on_block,
+    load_policy,
+    residual_obs,
+    scripted_stack_class,
+    sensor_force,
+    sim_start,
+    stack_below,
+    stage_done,
+    step_target,
+    total_action,
+)
+from tower_ros.policy_stage import StageLoop, centering_offset, outside_training_area, stage_blocks
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from tower_ros.geometry import BlockEstimate, ToolPose  # noqa: E402
-from tower_ros.policy import (MAX_OPEN, OBS_CENTER, TIP_BELOW_TCP, GripperModel, NumpyPolicy,  # noqa: E402
-                              PolicyFrame, SimConfig, StageState, closing_on_block, load_policy, residual_obs,
-                              scripted_stack_class, sensor_force, sim_start, stack_below, stage_done, step_target,
-                              total_action)
-
 RUN = ROOT / "runs" / "tower_v6"
 HEIGHTS = {"green": 0.05, "black": 0.08, "red": 0.03}
 ScriptedStack = scripted_stack_class(ROOT)
@@ -164,67 +177,84 @@ def test_gripper_hysteresis_and_opening():
 
 # ---------------------------------------------------------------- closed loop
 
-def run_stage(policy=None, steps=160):
-    """One stage against an arm that tracks the command exactly; the close-ups are the true poses, and the
-    wrist force rises once the held block meets the target."""
-    s = stage0_state()
-    true_place = s.target_close[0][2] + s.grasp_z_off
-    script, g = ScriptedStack(), GripperModel()
-    tcp, yaw = s.target_pos.copy(), s.target_yaw
-    s.wrist_look(tcp)
-    base = script(s)
-    phases = []
-    close_z = None
-    while s.t < steps:
-        obs = residual_obs(s.obs(tcp, yaw, g.opening), base, script.phase)
-        assert obs.shape == (42,) and np.isfinite(obs).all()
-        res = np.zeros(5) if policy is None else policy(obs)
-        a = total_action(base, res)
-        s.target_pos, s.target_yaw = step_target(s.target_pos, s.target_yaw, a, s.cfg)
-        want = g.wanted(a[4])
-        if want is not None:
-            g.set(want, 0.04 if want and closing_on_block(tcp, s.est_grasp) else 0.0)
-            close_z = tcp[2] if want else None
-        tcp, yaw = s.target_pos.copy(), s.target_yaw
-        s.t += 1
-        pressing = g.width and tcp[2] < true_place
-        s.force = np.array([0.0, 0.0, 4.0 if pressing else 0.0])
-        if g.width and close_z is not None and tcp[2] > close_z + 0.01:
-            s.lifted = True
-        s.wrist_look(tcp)
-        s.prev_action = a
-        base = script(s)
-        phases.append(script.phase)
-        if stage_done(script, s):
-            return s, phases, g
-    return s, phases, g
+def run_stage(policy=None, steps=160, **limits):
+    """One stage of the node's own StageLoop against an arm that tracks the command exactly; the close-ups are the
+    true poses, and the wrist force rises once the held block meets the target. Returns the loop and its phases."""
+    state = stage0_state()
+    true_place = state.target_close[0][2] + state.grasp_z_off
+    frame = PolicyFrame(table_z=-0.206, yaw=0.3, offset=(0.1, -0.05), finger_axis_yaw=0.785)
+    loop = StageLoop(state, ScriptedStack(), policy or (lambda obs: np.zeros(5)), GripperModel(), frame,
+                     state.target_pos.copy(), state.target_yaw, np.zeros(3), **limits)
+    phases, done = [], False
+    while state.t < steps and not done:
+        tcp, yaw = frame.tcp_from_tool(loop.act())
+        loop.grip()
+        pressing = loop.gripper.width and tcp[2] < true_place
+        done = loop.observe(tcp, yaw, np.array([0.0, 0.0, 4.0 if pressing else 0.0]))
+        phases.append(loop.script.phase)
+    return loop, phases
 
 
 def test_scripted_stage_closes_the_loop():
-    s, phases, g = run_stage()
+    loop, phases = run_stage()
+    s = loop.state
     assert stage_done(ScriptedStack(), s) is False  # a fresh script is not done
     assert phases[-1] == 7 and sorted(set(phases)) == list(range(8))
     assert s.wrist_held and s.wrist_target and s.lifted
-    assert s.t < 160 and not g.closed
+    assert s.t < 160 and not loop.gripper.closed
     assert np.linalg.norm(s.target_pos[:2] - s.target_close[0][:2]) < 0.003  # went down over the close-up
+
+
+def test_command_caps_and_workspace():
+    """No command moves more than max_step or max_yaw_step, or leaves the base_link box."""
+    commands = []
+    lo, hi = np.array([-0.9, -0.9, -0.15]), np.array([0.9, 0.9, 0.6])
+
+    def full_speed_down(obs):
+        commands.append(loop_pos(obs))
+        return np.array([1.0, -1.0, -1.0, 1.0, 0.0])
+
+    def loop_pos(obs):
+        return obs[:3] + OBS_CENTER
+
+    loop, _ = run_stage(full_speed_down, steps=60, max_step=0.004, max_yaw_step=0.02, workspace=(lo, hi))
+    assert np.linalg.norm(np.diff(commands, axis=0), axis=1).max() < 0.004 + 1e-6
+    tool = loop.frame.tool_from_tcp(loop.tcp, loop.yaw)
+    assert tool.z >= lo[2] - 1e-9
+
+
+def test_stage_blocks_and_training_area():
+    est = {"green": BlockEstimate(0.45, -0.10, top=-0.160, yaw=0.1, height=0.046),
+           "black": BlockEstimate(0.55, 0.12, top=-0.130, yaw=-0.2, height=0.076),
+           "red": BlockEstimate(0.40, 0.08, top=-0.176, yaw=0.0, height=0.030)}
+    frame = PolicyFrame(table_z=-0.206)
+    b = stage_blocks("black", "green", est, {"green": est["green"]}, HEIGHTS, 0.01, frame)
+    np.testing.assert_allclose(b.held[0], [0.55, 0.12, 0.04 + 0.01])  # ruler height, not the camera top
+    np.testing.assert_allclose(b.target[0], [0.45, -0.10, 0.05 + 0.01])
+    assert b.held_close is None and b.target_close is not None
+
+    cfg = SimConfig()
+    offset = centering_offset(est, -0.206, 0.0, cfg)
+    np.testing.assert_allclose(np.mean([[e.x, e.y] for e in est.values()], 0) + offset, [0.49, 0.0], atol=1e-12)
+    assert outside_training_area(est, PolicyFrame(-0.206, 0.0, offset), cfg) == {}
+    assert set(outside_training_area(est, PolicyFrame(-0.206, 0.0, (0.0, 0.12)), cfg)) == {"black"}
 
 
 # ---------------------------------------------------------------- the trained network
 
 @pytest.mark.skipif(not (RUN / "policy.npz").exists(), reason="runs/tower_v6/policy.npz not exported here")
 def test_policy_closes_the_loop():
-    s, phases, _ = run_stage(NumpyPolicy(RUN / "policy.npz"))
-    assert phases[-1] == 7 and s.t < 160
+    loop, phases = run_stage(NumpyPolicy(RUN / "policy.npz"))
+    assert phases[-1] == 7 and loop.state.t < 160
 
 
 def test_numpy_policy_matches_sb3(tmp_path):
     pytest.importorskip("stable_baselines3")
     if not (RUN / "final_model.zip").exists():
         pytest.skip("runs/tower_v6 not here")
-    sys.path.insert(0, str(ROOT / "scripts"))
-    from export_tower_policy import export
+    from ur7e_tower.checkpoints import export_numpy, load_run
 
-    export(RUN, tmp_path / "policy.npz")
+    export_numpy(load_run(RUN), tmp_path / "policy.npz")
     mine, sb3 = NumpyPolicy(tmp_path / "policy.npz"), load_policy(RUN / "final_model.zip")
     rng = np.random.default_rng(0)
     for _ in range(20):
@@ -234,12 +264,12 @@ def test_numpy_policy_matches_sb3(tmp_path):
 
 # ---------------------------------------------------------------- against the sim itself
 
-def test_constants_match_pensig():
+def test_constants_match_the_simulation():
     pytest.importorskip("mujoco")
-    import pensig.tower as tower
-    from pensig.config import TowerConfig
-    from pensig.residual import ResidualTowerEnv
-    from pensig.scene import MAX_OPEN as SIM_MAX_OPEN
+    import ur7e_tower.tower_env as tower
+    from ur7e_tower.config import TowerConfig
+    from ur7e_tower.residual import ResidualTowerEnv
+    from ur7e_tower.scene import MAX_OPEN as SIM_MAX_OPEN
 
     assert TIP_BELOW_TCP == pytest.approx(tower.TIP_BELOW_TCP)
     assert MAX_OPEN == SIM_MAX_OPEN
@@ -257,8 +287,8 @@ def test_obs_and_trigger_match_tower_env():
     """Noiseless TowerEnv driven by the script: a StageState fed with the env's TCP, force and lift flag
     gives the same 29 values, the same wrist flags and the same commanded target at every step."""
     pytest.importorskip("mujoco")
-    from pensig.config import TowerConfig
-    from pensig.tower import TowerEnv
+    from ur7e_tower.config import TowerConfig
+    from ur7e_tower.tower_env import TowerEnv
 
     sim = TowerConfig().noiseless()
     sim.mid_size, sim.top_size = (0.04, 0.08), (0.035, 0.03)

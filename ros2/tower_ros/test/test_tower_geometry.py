@@ -1,17 +1,33 @@
 import math
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from tower_ros.geometry import (BlockEstimate, HsvThresholds, ToolPose, color_masks, combine_samples,  # noqa: E402
-                                contact_detected, estimate_block, estimate_from_marker, gripper_down_matrix,
-                                linear_waypoints, marker_from_estimate, quat_gripper_down, quat_to_matrix, rgb_to_hsv,
-                                table_height, tool_for_camera_above, tool_from_wrist, top_face_rect, transform_points,
-                                unpack_rgb, waypoint_times, wrap_quarter, wrist_from_tool)
+from tower_ros.geometry import (
+    BlockEstimate,
+    HsvThresholds,
+    SampleWindow,
+    ToolPose,
+    color_masks,
+    combine_samples,
+    contact_detected,
+    estimate_block,
+    estimate_from_marker,
+    gripper_down_matrix,
+    linear_waypoints,
+    marker_from_estimate,
+    quat_gripper_down,
+    quat_to_matrix,
+    rgb_to_hsv,
+    table_height,
+    tool_for_camera_above,
+    tool_from_wrist,
+    top_face_rect,
+    transform_points,
+    unpack_rgb,
+    waypoint_times,
+    wrap_quarter,
+    wrist_from_tool,
+)
 
 TABLE = -0.19
 
@@ -73,11 +89,11 @@ def test_camera_above_puts_the_camera_over_the_block():
 def test_top_face_rect_numpy(yaw_deg):
     yaw = math.radians(yaw_deg)
     xy = square_face(0.42, -0.05, 0.04, yaw, noise=0.0005)
-    (cx, cy), (w, l), est = top_face_rect(xy, use_cv2=False)
+    (cx, cy), (w, d), est = top_face_rect(xy, use_cv2=False)
     assert quarter_err(est, yaw) < math.radians(1.5)
     assert -math.pi / 4 <= est < math.pi / 4
     assert math.hypot(cx - 0.42, cy + 0.05) < 1.5e-3
-    assert w == pytest.approx(0.04, abs=3e-3) and l == pytest.approx(0.04, abs=3e-3)
+    assert w == pytest.approx(0.04, abs=3e-3) and d == pytest.approx(0.04, abs=3e-3)
 
 
 @pytest.mark.parametrize("yaw_deg", [-60, -20, 0, 7, 33, 80])
@@ -151,7 +167,7 @@ def test_segmentation_and_block_estimate():
     masks = color_masks(hsv, points[:, 2], tz, HsvThresholds())
     any_block = masks["green"] | masks["black"] | masks["red"]
     assert not (masks["green"] & masks["black"]).any()
-    for name, (_, cx, cy, side, height, yaw) in zip(("green", "black", "red"), (green, black, red)):
+    for name, (_, cx, cy, _, height, yaw) in zip(("green", "black", "red"), (green, black, red)):
         e = estimate_block(points, masks[name], any_block, tz)
         assert e is not None, name
         assert math.hypot(e.x - cx, e.y - cy) < 2e-3, name
@@ -168,6 +184,23 @@ def test_dark_table_shadow_is_not_black_block():
     hsv = np.array([[0, 0, 20], [0, 0, 20]], np.uint8)
     z = np.array([TABLE + 0.001, TABLE + 0.03])
     assert color_masks(hsv, z, TABLE, HsvThresholds())["black"].tolist() == [False, True]
+
+
+def test_sample_window():
+    def frame(x, *colors):
+        return {c: BlockEstimate(x, 0.0, 0.05, 0.0, 0.05) for c in colors}
+
+    window = SampleWindow(("green", "red"), t0=100, frames=3)
+    seen = [(90, frame(9.0, "green")), (100, frame(0.1, "green", "red")), (110, frame(0.2, "green"))]
+    window.add(seen)
+    window.add(seen)  # the node passes its whole buffer each time
+    assert [e.x for e in window.samples["green"]] == [0.1, 0.2] and not window.full()
+    window.add([(120, frame(0.3, "green")), (130, frame(0.4, "green"))])
+    assert window.result()["green"].x == pytest.approx(0.2)  # median of the first three
+    assert set(window.result()) == {"green", "red"}
+    strict = SampleWindow(("green", "red"), t0=100, frames=4)
+    strict.add(seen)
+    assert set(strict.result()) == {"green"}  # red in 1 of 4 frames
 
 
 def test_combine_samples_wraps_yaw():

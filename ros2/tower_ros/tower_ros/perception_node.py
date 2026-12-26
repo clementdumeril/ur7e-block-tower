@@ -22,13 +22,25 @@ from std_msgs.msg import Float32
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
-from tower_ros.geometry import (BLOCKS, HsvThresholds, color_masks, estimate_block, marker_from_estimate,
-                                quat_yaw, rgb_to_hsv, table_height, transform_points, unpack_rgb)
+from tower_ros.geometry import (
+    BLOCKS,
+    HsvThresholds,
+    color_masks,
+    estimate_block,
+    marker_from_estimate,
+    quat_yaw,
+    rgb_to_hsv,
+    table_height,
+    transform_points,
+    unpack_rgb,
+)
 
 MARKER_RGB = {"green": (0.2, 0.8, 0.3), "black": (0.15, 0.15, 0.15), "red": (0.9, 0.1, 0.1)}
 
 
 class TowerPerception(Node):
+    """One callback: cloud to base_link, table height, color masks, one estimate per block."""
+
     def __init__(self):
         super().__init__("tower_perception")
         dp = self.declare_parameter
@@ -36,7 +48,7 @@ class TowerPerception(Node):
         self.cloud_topic = dp("cloud_topic", "/camera/camera/depth/color/points").value
         self.max_rate = float(dp("max_rate", 5.0).value)  # Hz, the cloud comes at 30 Hz
         self.stride = int(dp("stride", 2).value)  # keep every stride-th point
-        # where to look in base_link (max_y 0.79 keeps the wall out)
+        # where to look in base_link
         self.x_lim = (float(dp("min_x", -1.0).value), float(dp("max_x", 1.0).value))
         self.y_lim = (float(dp("min_y", -1.0).value), float(dp("max_y", 0.79).value))
         # table z: auto = most populated height between table_min_z and table_max_z, else table_z
@@ -54,7 +66,7 @@ class TowerPerception(Node):
         self.finger_radius = float(dp("finger_radius", 0.04).value)
         self.gripper_length = float(dp("gripper_length", 0.16).value)
 
-        t = HsvThresholds()
+        t = HsvThresholds()  # every field is a parameter
         self.hsv = HsvThresholds(**{k: type(v)(dp(k, v).value) for k, v in vars(t).items()})
 
         self.tf_buffer = Buffer()
@@ -127,8 +139,8 @@ class TowerPerception(Node):
 
         markers = MarkerArray()
         for k, color in enumerate(BLOCKS):
-            e = estimate_block(points, masks[color], any_block, table_z, table_annulus=self.table_annulus, top_band=self.top_band,
-                               min_points=self.min_points, top_offset=self.top_offset[color])
+            e = estimate_block(points, masks[color], any_block, table_z, table_annulus=self.table_annulus,
+                               top_band=self.top_band, min_points=self.min_points, top_offset=self.top_offset[color])
             m = Marker(header=header, ns=color, id=k, type=Marker.CUBE)
             if e is None:
                 m.action = Marker.DELETE

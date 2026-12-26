@@ -1,0 +1,120 @@
+{
+  "source": "runs/tower_v6/policy.npz",
+  "commit": "a2d4755",
+  "seed": 10000,
+  "noiseless": false,
+  "noise_scale": 1.0,
+  "wrist_camera": true,
+  "blocks": "random",
+  "towers": 200,
+  "full_tower": 0.45,
+  "full_tower_ci95": [
+    0.383,
+    0.519
+  ],
+  "stage0_success": 0.66,
+  "stage1_success": 0.6818181818181818,
+  "place_err_mm": [
+    1.67,
+    2.16
+  ],
+  "mean_height_cm": 11.78,
+  "failures": {
+    "stage0:timeout": 68,
+    "stage1:timeout": 41,
+    "stage1:stop": 1
+  },
+  "env": {
+    "control_dt": 0.05,
+    "sim_dt": 0.002,
+    "episode_steps": 160,
+    "max_dpos": 0.015,
+    "max_dyaw": 0.15,
+    "target_lo": [
+      0.25,
+      -0.35,
+      0.02
+    ],
+    "target_hi": [
+      0.75,
+      0.35,
+      0.45
+    ],
+    "base_size": [
+      0.05,
+      0.05
+    ],
+    "mid_size": [
+      0.04,
+      0.08
+    ],
+    "top_size": [
+      0.035,
+      0.03
+    ],
+    "size_jitter": 0.003,
+    "block_mass": [
+      0.015,
+      0.06
+    ],
+    "block_friction": [
+      0.4,
+      0.9
+    ],
+    "xy_lo": [
+      0.38,
+      -0.18
+    ],
+    "xy_hi": [
+      0.6,
+      0.18
+    ],
+    "min_gap": 0.1,
+    "stage_probs": [
+      0.5,
+      0.5
+    ],
+    "stack_offset": 0.004,
+    "stack_yaw": 0.08726646259971647,
+    "start_above": [
+      0.08,
+      0.16
+    ],
+    "start_xy_spread": 0.1,
+    "start_over_target": 0.5,
+    "start_over_target_above": [
+      0.02,
+      0.16
+    ],
+    "finger_above_bottom": 0.015,
+    "palm_above_top": 0.012,
+    "pos_noise": 0.003,
+    "yaw_noise": 0.06981317007977318,
+    "size_noise": 0.0005,
+    "force_noise": 0.3,
+    "wrist_camera": true,
+    "wrist_radius": 0.01,
+    "wrist_max_height": 0.25,
+    "wrist_pos_noise": 0.001,
+    "wrist_yaw_noise": 0.026179938779914945,
+    "time_in_obs": true,
+    "carry_in_obs": false,
+    "grip_force": [
+      10.0,
+      20.0
+    ],
+    "pad_friction": [
+      0.6,
+      1.2
+    ],
+    "latency_prob": 0.3,
+    "stop_force": 25.0,
+    "noslip_iterations": 5,
+    "place_tol": 0.008,
+    "place_yaw_tol": 0.17453292519943295,
+    "clear_height": 0.01,
+    "hold_steps": 3,
+    "shaping_gamma": 0.98,
+    "timeout_penalty": 0.0
+  }
+}

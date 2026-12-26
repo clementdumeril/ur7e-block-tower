@@ -1,0 +1,13 @@
+# tower_v5: residual PPO on the block sizes estimated from a photo.
+# Result: results/tower/residual_photo.json
+train:
+  task: tower
+  residual: true
+  timesteps: 500000
+  n_envs: 8
+  log_std_init: -2.3
+  seed: 0
+env:
+  time_in_obs: true       # these runs saw the episode clock
+  carry_in_obs: false     # and no carry flag
+  start_over_target: 0.0  # every episode started over the block to pick

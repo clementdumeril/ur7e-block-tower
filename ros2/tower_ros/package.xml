@@ -3,9 +3,11 @@
 <package format="3">
   <name>tower_ros</name>
   <version>0.1.0</version>
-  <description>Scripted three-block tower on the lab UR7e with a Robotiq Hand-E and a wrist RealSense</description>
+  <description>Block tower on a UR7e with a Robotiq Hand-E: perception, scripted stack and residual PPO policy</description>
   <maintainer email="clementdumeril@gmail.com">Clement Dumeril</maintainer>
   <license>MIT</license>
+  <url type="repository">https://github.com/clementdumeril/ur7e-block-tower</url>
+  <author email="clementdumeril@gmail.com">Clement Dumeril</author>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>builtin_interfaces</exec_depend>

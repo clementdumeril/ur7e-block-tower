@@ -1,0 +1,26 @@
+{
+  "source": "runs/tower_v6/policy.npz with palm_above_top = null in config.json",
+  "commit": "a294ae3",
+  "seed": 10000,
+  "noiseless": false,
+  "noise_scale": 1.0,
+  "wrist_camera": true,
+  "blocks": "measured",
+  "towers": 200,
+  "full_tower": 0.435,
+  "full_tower_ci95": [
+    0.368,
+    0.504
+  ],
+  "stage0_success": 0.435,
+  "stage1_success": 1.0,
+  "place_err_mm": [
+    1.8,
+    2.37
+  ],
+  "mean_height_cm": 11.47,
+  "failures": {
+    "stage0:timeout": 99,
+    "stage0:stop": 14
+  }
+}

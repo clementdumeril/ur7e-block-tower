@@ -1,0 +1,26 @@
+# tower_sac: end-to-end SAC-Lite with scripted demonstrations, 32 cores.
+# Result: results/tower/sac_measured.json, sac_random.json
+train:
+  timesteps: 30000000
+  max_minutes: 780    # reached first, at 8.9M steps
+  n_envs: 32
+  threads: 8
+  seed: 0
+  # SAC
+  gamma: 0.99
+  timeout_penalty: 3.0
+  buffer: 12000000    # larger than the run, so nothing is overwritten
+  batch: 256
+  utd: 0.25
+  net: [256, 256]
+  entropy_backup: false
+  # demonstrations
+  demos: 2000
+  demo_ratio: 0.5
+  bc_pretrain: 50000
+  bc: 0.4
+  bc_grip: 0.0
+  # curriculum
+  threshold: 0.5
+  gate_every: 200000
+  gate_episodes: 20

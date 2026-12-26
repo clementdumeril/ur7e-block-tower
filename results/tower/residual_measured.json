@@ -1,0 +1,26 @@
+{
+  "source": "runs/tower_v6/policy.npz",
+  "commit": "a294ae3",
+  "seed": 10000,
+  "noiseless": false,
+  "noise_scale": 1.0,
+  "wrist_camera": true,
+  "blocks": "measured",
+  "towers": 200,
+  "full_tower": 0.97,
+  "full_tower_ci95": [
+    0.936,
+    0.986
+  ],
+  "stage0_success": 0.99,
+  "stage1_success": 0.9797979797979798,
+  "place_err_mm": [
+    1.76,
+    2.44
+  ],
+  "mean_height_cm": 15.87,
+  "failures": {
+    "stage1:timeout": 4,
+    "stage0:timeout": 2
+  }
+}

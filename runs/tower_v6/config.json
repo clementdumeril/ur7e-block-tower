@@ -88,7 +88,7 @@
     "seed": "0",
     "task": "tower",
     "residual": "True",
-    "resume": "/global/scratch/users/clementdumeril/tower_v5/final_model.zip",
+    "resume": "runs/tower_v5/final_model.zip",
     "log_std_init": "-2.3",
     "block_sizes": "[0.05, 0.05, 0.04, 0.08, 0.035, 0.03]"
   }

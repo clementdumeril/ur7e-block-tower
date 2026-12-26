@@ -8,6 +8,7 @@ import json
 import pickle
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from stable_baselines3 import PPO
 
 import ur7e_tower
 from ur7e_tower import demo_sac
-from ur7e_tower.config import from_dict
+from ur7e_tower.config import EnvConfig, TowerConfig, from_dict
 from ur7e_tower.curriculum import binary_grip
 from ur7e_tower.residual import TASKS
 
@@ -24,9 +25,10 @@ from ur7e_tower.residual import TASKS
 sys.modules.setdefault("pensig", ur7e_tower)
 sys.modules.setdefault("pensig.rlpd", demo_sac)
 
-# TowerConfig fields added after some runs were trained, with the value those runs had. The other missing fields
-# keep today's defaults on purpose, so every policy is evaluated on the same task: start_over_target (was 0) and
-# palm_above_top (was None). It matters: tower_v6 built 89 of 90 towers with today's value, 36 of 90 with None.
+# TowerConfig fields added after some runs were trained, with the value those runs had. They define the policy's
+# observations. The other missing fields keep today's defaults on purpose, so that every policy is evaluated on the
+# same task: start_over_target (was 0) and palm_above_top (was None, with which tower_v6 builds far fewer towers in
+# the current simulator).
 LEGACY = {"time_in_obs": True, "carry_in_obs": False}
 
 ALGOS = {"ppo": PPO, "sac": demo_sac.DemoSAC}
@@ -41,9 +43,9 @@ def code_version() -> str:
         return "unknown"
 
 
-def save_config(out: Path, cfg, args, algo: str, task: str = "tower", residual: bool = False,
+def save_config(out: Path, cfg: TowerConfig | EnvConfig, args, algo: str, task: str = "tower", residual: bool = False,
                 curriculum: bool = False):
-    """config.json of a run: what load_run needs, and the command line."""
+    """Writes config.json of a run: what load_run needs, and the command line (the parsed `args`)."""
     out.mkdir(parents=True, exist_ok=True)
     (out / "config.json").write_text(json.dumps(
         {"algo": algo, "task": task, "residual": residual, "curriculum": curriculum, "commit": code_version(),
@@ -52,15 +54,18 @@ def save_config(out: Path, cfg, args, algo: str, task: str = "tower", residual: 
 
 @dataclass
 class Run:
+    """A trained model and what it was trained in."""
+
     folder: Path  # with config.json
     model: Path
     algo: str
     task: str
     residual: bool  # the policy corrects the scripted controller
     curriculum: bool  # trained in ScriptStart: open/closed gripper, block sizes random at every reset
-    cfg: object  # TowerConfig or EnvConfig
+    cfg: TowerConfig | EnvConfig
 
-    def make_env(self, cfg=None, render_mode: str | None = None):
+    def make_env(self, cfg: TowerConfig | EnvConfig | None = None, render_mode: str | None = None):
+        """The env the policy acts in, by default with the config of the run."""
         return TASKS[self.task][2 if self.residual else 1](cfg or self.cfg, render_mode)
 
     def policy(self) -> "Policy":
@@ -72,15 +77,18 @@ class Run:
 
 
 class Policy:
-    """policy(env, obs) -> the deterministic action of a trained network."""
+    """policy(env, obs) -> the deterministic action of a trained network.
 
-    def __init__(self, predict, normalize, open_close: bool = False):
+    predict: like BaseAlgorithm.predict. normalize: like VecNormalize.normalize_obs. open_close: the policy was
+    trained with an open/closed gripper (curriculum.binary_grip)."""
+
+    def __init__(self, predict: Callable, normalize: Callable, open_close: bool = False):
         self.predict, self.normalize, self.open_close = predict, normalize, open_close
 
     def reset(self):
-        pass
+        """Nothing to forget between episodes; scripted controllers have a state."""
 
-    def __call__(self, env, obs) -> np.ndarray:
+    def __call__(self, env, obs: np.ndarray) -> np.ndarray:
         action = self.predict(self.normalize(obs), deterministic=True)[0]
         return binary_grip(env, action) if self.open_close else action
 
@@ -112,7 +120,7 @@ def stats_file(model: Path) -> Path:
     return model.parent / name
 
 
-def load_run(path) -> Run:
+def load_run(path: str | Path) -> Run:
     """A run from its folder or one of its model files. config.json is next to the model or one folder up."""
     model = model_file(Path(path))
     folder = next((d for d in (model.parent, model.parent.parent) if (d / "config.json").exists()), None)
@@ -158,7 +166,7 @@ def export_numpy(run: Run, out: Path):
     print(f"{out}: {len(linears)} layers, {linears[0].in_features} inputs, {linears[-1].out_features} outputs")
 
 
-def load_numpy(path: Path):
+def load_numpy(path: Path) -> tuple[Callable, Callable]:
     """(predict, normalize) from policy.npz, like the SB3 model and VecNormalize it came from."""
     with np.load(path) as f:
         d = dict(f)

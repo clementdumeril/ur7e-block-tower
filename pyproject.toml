@@ -1,25 +1,46 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "ur7e-tower"
-version = "0.1.0"
-description = "MuJoCo replica of a UR7e cell and RL (PPO) for stacking a three-block tower, with a ROS 2 package for the real arm"
+version = "0.2.0"
+description = "Reinforcement learning for block stacking on a UR7e: MuJoCo replica of the lab cell, residual PPO, SAC with demonstrations"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Clément Dumeril" }]
+keywords = ["reinforcement learning", "robot manipulation", "residual policy", "MuJoCo", "UR7e"]
 requires-python = ">=3.10"
 dependencies = [
+    "gymnasium>=1.0",
     "mujoco>=3.2",
     "numpy",
-    "scipy",
-    "gymnasium>=1.0",
-    "stable-baselines3>=2.3",
-    "torch",
-    "imageio",
-    "imageio-ffmpeg",
-    "matplotlib",
-    "pillow",
     "pyyaml",
+    "scipy",
+    "stable-baselines3>=2.3",
     "tensorboard",
+    "torch",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+media = ["imageio", "imageio-ffmpeg", "matplotlib", "pillow"]  # videos, GIFs, plots
+dev = ["pytest", "ruff"]
+
+[project.urls]
+Repository = "https://github.com/clementdumeril/ur7e-block-tower"
 
 [tool.setuptools.packages.find]
 include = ["ur7e_tower*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "ros2/tower_ros/test"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B905"]  # zip() without strict=

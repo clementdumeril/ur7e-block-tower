@@ -1,0 +1,23 @@
+{
+  "source": "scripted",
+  "commit": "a294ae3",
+  "seed": 10000,
+  "noiseless": false,
+  "noise_scale": 1.0,
+  "wrist_camera": true,
+  "blocks": "random",
+  "towers": 200,
+  "full_tower": 1.0,
+  "full_tower_ci95": [
+    0.981,
+    1.0
+  ],
+  "stage0_success": 1.0,
+  "stage1_success": 1.0,
+  "place_err_mm": [
+    1.48,
+    1.55
+  ],
+  "mean_height_cm": 14.62,
+  "failures": {}
+}

@@ -1,5 +1,13 @@
-# End-to-end PPO with the start-state curriculum: the table in docs/RESULTS.md.
+# End-to-end PPO with the start-state curriculum, 32 cores. It never got past the grasp phases.
+# The table in docs/RESULTS.md is from the first run, before gamma 0.995, the timeout penalty and the open/closed
+# gripper were added.
 train:
   timesteps: 30000000
   max_minutes: 750
   n_envs: 32
+  seed: 0
+  gamma: 0.995
+  timeout_penalty: 3.0
+  log_std_init: -1.2
+  threshold: 0.5
+  window: 200

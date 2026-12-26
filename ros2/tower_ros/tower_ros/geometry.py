@@ -1,7 +1,8 @@
 """Geometry of the block tower on the real UR7e, free of ROS so the unit tests run on any machine.
 
 Frames: everything is in base_link. The tool pose is the fingertip center with the gripper pointing
-down, turned by `yaw` about the vertical; MoveIt gets wrist_3_link, GRIPPER_LENGTH above the fingertips.
+down, turned by `yaw` about the vertical; MoveIt gets wrist_3_link, gripper_length above the fingertips.
+Lengths in m, angles in rad.
 """
 
 import math
@@ -228,8 +229,8 @@ def top_face_rect(xy: np.ndarray, use_cv2: bool = True):
         except ImportError:
             use_cv2 = False
     if use_cv2:
-        (cx, cy), (w, l), ang = cv2.minAreaRect(xy.astype(np.float32))
-        return (float(cx), float(cy)), (float(w), float(l)), wrap_quarter(math.radians(ang))
+        (cx, cy), (w, d), ang = cv2.minAreaRect(xy.astype(np.float32))
+        return (float(cx), float(cy)), (float(w), float(d)), wrap_quarter(math.radians(ang))
     center, size, th = _min_area_rect_np(xy)
     return center, size, wrap_quarter(th)
 
@@ -266,7 +267,35 @@ def combine_samples(samples) -> BlockEstimate:
     x, y, top, height = np.median(a, 0)
     yaws = np.array([s.yaw for s in samples])
     yaw = wrap_quarter(math.atan2(np.sin(4 * yaws).mean(), np.cos(4 * yaws).mean()) / 4)
-    return BlockEstimate(float(x), float(y), float(top), yaw, float(height), int(np.median([s.n_points for s in samples])))
+    n_points = int(np.median([s.n_points for s in samples]))
+    return BlockEstimate(float(x), float(y), float(top), yaw, float(height), n_points)
+
+
+class SampleWindow:
+    """Up to `frames` estimates per color, from the camera frames stamped `t0` (ns) or later: the arm is at rest."""
+
+    def __init__(self, colors, t0: int, frames: int):
+        self.t0 = t0
+        self.frames = frames
+        self.samples = {c: [] for c in colors}
+        self.used = set()
+
+    def add(self, stamped):
+        """`stamped`: the recent (stamp in ns, {color: BlockEstimate}); each stamp counts once."""
+        for stamp, ests in stamped:
+            if stamp < self.t0 or stamp in self.used:
+                continue
+            self.used.add(stamp)
+            for color, samples in self.samples.items():
+                if color in ests and len(samples) < self.frames:
+                    samples.append(ests[color])
+
+    def full(self) -> bool:
+        return all(len(samples) >= self.frames for samples in self.samples.values())
+
+    def result(self) -> dict:
+        """{color: BlockEstimate}; colors seen in fewer than half of the frames are left out."""
+        return {c: combine_samples(v) for c, v in self.samples.items() if len(v) >= max(1, self.frames // 2)}
 
 
 def marker_from_estimate(e: BlockEstimate):

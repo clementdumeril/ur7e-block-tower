@@ -12,7 +12,7 @@ def load_strokes(path: str | Path) -> list[np.ndarray]:
     return [np.asarray(s, float) * (1, -1) for s in data["strokes"] if len(s) >= 2]
 
 
-def fit_to_box(strokes: list[np.ndarray], width: float, center) -> list[np.ndarray]:
+def fit_to_box(strokes: list[np.ndarray], width: float, center: tuple) -> list[np.ndarray]:
     """Scale the signature to `width` meters and place it on the table, centered on `center` (x, y),
     readable by someone standing in front of the robot: writing right is +y, writing up is -x."""
     pts = np.concatenate(strokes)
@@ -23,13 +23,14 @@ def fit_to_box(strokes: list[np.ndarray], width: float, center) -> list[np.ndarr
     return [np.column_stack([-(s[:, 1] - mid[1]), s[:, 0] - mid[0]]) * scale + c for s in strokes]
 
 
-def to_page(points: np.ndarray, center) -> np.ndarray:
+def to_page(points: np.ndarray, center: tuple) -> np.ndarray:
     """Table (x, y) back to page coordinates (right, up), for plotting."""
     p = np.asarray(points, float) - np.asarray(center, float)
     return np.column_stack([p[:, 1], -p[:, 0]])
 
 
 def resample(stroke: np.ndarray, step: float) -> np.ndarray:
+    """The stroke (n, 2) as points evenly spaced along it, at most `step` apart."""
     seg = np.linalg.norm(np.diff(stroke, axis=0), axis=1)
     arc = np.concatenate([[0.0], np.cumsum(seg)])
     if arc[-1] < 1e-9:
@@ -49,7 +50,7 @@ def distance_to_strokes(points: np.ndarray, strokes: list[np.ndarray]) -> np.nda
 
 
 def compare(drawn: np.ndarray, reference: list[np.ndarray], tol: float = 0.0015) -> dict:
-    """Accuracy: how far the ink lies from the reference. Coverage: how much of the reference got ink."""
+    """Accuracy: how far the ink lies from the reference. Coverage: how much of the reference has ink within `tol` m."""
     if len(drawn) == 0:
         return {"ink_points": 0, "mean_error_mm": None, "p95_error_mm": None, "coverage": 0.0}
     err = distance_to_strokes(drawn, reference)

@@ -2,17 +2,12 @@
 held block follows the fingers, and a downward move stops where the held block meets the target."""
 
 import math
-import sys
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from tower_ros.geometry import BlockEstimate, ToolPose, gripper_down_matrix, wrap_quarter  # noqa: E402
-from tower_ros.script import Robot, TowerAbort, TowerParams, TowerScript  # noqa: E402
+from tower_ros.geometry import BlockEstimate, ToolPose, gripper_down_matrix, wrap_quarter
+from tower_ros.script import Robot, TowerAbort, TowerParams, TowerScript
 
 STAGE_PHASES = ["coarse", "closeup_held", "above_held", "grasp_descent", "close", "lift", "closeup_target",
                 "above_target", "approach", "touchdown", "open", "retract"]
@@ -225,7 +220,7 @@ class MeasuresFromTable(FakeArm):
 
     def estimate(self, colors, close):
         out = super().estimate(colors, close)
-        for c, e in out.items():
+        for e in out.values():
             e.height = e.top
         return out
 

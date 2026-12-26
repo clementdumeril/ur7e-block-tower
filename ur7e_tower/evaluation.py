@@ -5,15 +5,19 @@ A policy is a callable policy(env, obs) -> action with a reset() method: ScriptP
 
 import math
 from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 
 from ur7e_tower.checkpoints import load_run
 from ur7e_tower.config import MEASURED_BLOCKS, TowerConfig, random_blocks
-from ur7e_tower.curriculum import N_PHASES, ScriptStart
+from ur7e_tower.curriculum import PLAIN_RESET, ScriptStart
+from ur7e_tower.scripted_stack import N_PHASES
 from ur7e_tower.tower_env import TowerEnv, outcome
 
-EVAL_SEED = 10_000  # first episode seed of every evaluation; training uses small seeds
+# First episode seeds of the evaluations: towers, and episodes started partway.
+EVAL_SEED = 10_000
 PHASE_SEED = 20_000
 
 # Block sizes for evaluation: a dict of TowerConfig fields, or a function that draws one per tower.
@@ -30,11 +34,11 @@ class ScriptPolicy:
     def reset(self):
         self.script.reset()
 
-    def __call__(self, env, obs) -> np.ndarray:
+    def __call__(self, env, obs: np.ndarray) -> np.ndarray:
         return self.script(env)
 
 
-def run_episode(env, policy, obs, on_step=None) -> dict:
+def run_episode(env, policy, obs: np.ndarray, on_step: Callable | None = None) -> dict:
     """Plays one episode from obs and returns its last info. on_step(obs, action, reward, next_obs) after each step."""
     policy.reset()
     done = False
@@ -47,8 +51,12 @@ def run_episode(env, policy, obs, on_step=None) -> dict:
     return info
 
 
-def build_tower(env, policy, seed: int | None = None, sizes: dict | None = None, on_step=None) -> dict:
-    """One full tower from the plain reset: black on green, then red on black from where the first ended."""
+def build_tower(env, policy, seed: int | None = None, sizes: dict | None = None,
+                on_step: Callable | None = None) -> dict:
+    """One full tower from the plain reset: black on green, then red on black from where the first ended.
+
+    outcomes: tower_env.outcome() of each placement tried. place_err: horizontal error of the successful ones, m.
+    height: of the highest block top at the end, m."""
     for k, v in (sizes or {}).items():
         setattr(env.unwrapped.cfg, k, v)
     obs, _ = env.reset(seed=seed, options={"stage": 0})
@@ -64,8 +72,8 @@ def build_tower(env, policy, seed: int | None = None, sizes: dict | None = None,
             "height": env.unwrapped.tower_height()}
 
 
-def evaluate_towers(env, policy, towers: int, seed: int = EVAL_SEED, sizes=None, frames: list | None = None,
-                    film: int = 0) -> list[dict]:
+def evaluate_towers(env, policy, towers: int, seed: int = EVAL_SEED, sizes: dict | Callable | None = None,
+                    frames: list | None = None, film: int = 0) -> list[dict]:
     """Consecutive seeds from `seed`. sizes: a BLOCK_SETS value, or None for the sizes in env.cfg.
     The images of the first `film` towers go to `frames`."""
     rng = np.random.default_rng(seed)
@@ -77,7 +85,7 @@ def evaluate_towers(env, policy, towers: int, seed: int = EVAL_SEED, sizes=None,
 
 
 def wilson(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
-    """95 % interval of a success rate p measured on n episodes."""
+    """95 % Wilson score interval of a success rate p measured on n episodes."""
     d = 1 + z * z / n
     c = (p + z * z / (2 * n)) / d
     h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
@@ -102,7 +110,7 @@ def summarize(towers: list[dict]) -> dict:
     return out
 
 
-def evaluate_run(path, towers: int) -> dict:
+def evaluate_run(path: str | Path, towers: int) -> dict:
     """The final check of a training script: full towers on the measured and on random blocks."""
     run = load_run(path)
     env, policy, out = run.make_env(), run.policy(), {}
@@ -113,7 +121,7 @@ def evaluate_run(path, towers: int) -> dict:
 
 
 def play_phase(env: ScriptStart, policy, phase: int, episodes: int, seed: int | None = None) -> tuple[Counter, float]:
-    """Outcomes and mean steps of episodes that the script hands over at `phase` (-1: the plain reset)."""
+    """Outcomes and mean steps of episodes that the script hands over at `phase`."""
     env.fixed_phase = phase
     outcomes, steps = Counter(), 0
     for ep in range(episodes):
@@ -127,9 +135,9 @@ def play_phase(env: ScriptStart, policy, phase: int, episodes: int, seed: int | 
 def evaluate_phases(cfg: TowerConfig, policy, episodes: int, seed: int = PHASE_SEED) -> dict:
     """Success from each start phase in turn, random blocks: where does a policy fail?"""
     env, out = ScriptStart(TowerEnv(cfg), seed=seed), {}
-    for phase in [*range(N_PHASES - 1, -1, -1), -1]:
+    for phase in range(N_PHASES - 1, PLAIN_RESET - 1, -1):
         outcomes, steps = play_phase(env, policy, phase, episodes, seed)
-        out[f"phase {phase}" if phase >= 0 else "plain reset"] = {
+        out["plain reset" if phase == PLAIN_RESET else f"phase {phase}"] = {
             "success": outcomes["success"] / episodes, "outcomes": dict(outcomes.most_common()),
             "mean_steps": round(steps)}
         print(f"start {phase}: {dict(outcomes.most_common())}, {steps:.0f} steps", flush=True)

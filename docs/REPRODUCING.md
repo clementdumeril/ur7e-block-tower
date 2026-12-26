@@ -1,6 +1,6 @@
-# Method details, checks and reproduction
+# Pen task: grasp and signature
 
-Back to the [README](../README.md). Lessons from the simulation: [SIMULATION_NOTES.md](SIMULATION_NOTES.md).
+The first task of this repository, in the same cell. Back to the [README](../README.md). Lessons from the simulation: [SIMULATION_NOTES.md](SIMULATION_NOTES.md).
 
 ## Environment and action
 
@@ -14,8 +14,10 @@ After a successful lift, [`draw.py`](../ur7e_tower/pen/draw.py) turns the pen ti
 
 - The baseline gets the same pose estimate as the policy, and its P gain was halved after it oscillated under the one-step lag, so RL is compared with a working grasp ([notes](SIMULATION_NOTES.md)).
 - A protective stop (25 N) ends the episode when the gripper or the pen presses on the table or a support, as on the real arm ([`config.py`](../ur7e_tower/config.py)).
-- Four unit tests ([`tests/test_pen.py`](../tests/test_pen.py)): IK reaches the workspace to 1 mm and 0.5°, the pen rests on its support, the step API, and the scripted grasp lifts at least 16 of 20 pens with the exact pose.
-- Under camera error the two overall intervals do not overlap; per support they do, so the per-support gains are not established with these sample sizes.
+- Unit tests ([`test_pen.py`](../tests/test_pen.py), [`test_ik.py`](../tests/test_ik.py)): IK reaches the workspace to 1 mm and 0.5°, the pen rests on its support, the step API, and the scripted grasp lifts at least 16 of 20 pens with the exact pose.
+- Under camera error, the intervals of the script and the policy do not overlap overall and on the post. On the bottle and the bridge they do, so no gain is established there with these sample sizes.
+- The two rows of the [success table](../results/success_table.md) are not from the same gripper model: the policy was evaluated with fingertips 18 cm below the flange, the script again at 16 cm, as measured in the lab. At 18 cm the script had 74 % under camera error and 99 % with the exact pose (release [v0.1.0](https://github.com/clementdumeril/ur7e-block-tower/releases/tag/v0.1.0)).
+- The published signature (0.11 mm mean error, [`signature.json`](../results/signature.json)) is also from the 18 cm model.
 
 ![Three random scenes: two posts and a two-post bridge](../results/preview.png)
 
@@ -24,7 +26,7 @@ After a successful lift, [`draw.py`](../ur7e_tower/pen/draw.py) turns the pen ti
 ## Commands
 
 ```bash
-python scripts/pen/evaluate.py --scripted --episodes 300 --out results/scripted_noisy.json          # success 0.743
+python scripts/pen/evaluate.py --scripted --episodes 300 --out results/scripted_noisy.json          # success 0.737
 python scripts/pen/evaluate.py --scripted --episodes 200 --noiseless --out results/scripted_noiseless.json
 python scripts/train_ppo.py --task pen --residual --timesteps 4000000 --out runs/residual
 python scripts/pen/evaluate.py --policy runs/residual --episodes 300 --out results/residual_noisy.json
@@ -32,7 +34,7 @@ python scripts/pen/capture_signature.py --out examples/my_signature.json        
 python scripts/pen/draw_signature.py --policy runs/residual --video results/signature.mp4
 ```
 
-`draw_signature.py` uses `examples/signature_demo.json` by default and writes `results/signature.json` and `results/signature.png`. Training writes `config.json`, checkpoints and `vecnormalize.pkl` to `--out`.
+`draw_signature.py` uses `examples/signature_demo.json` by default. These commands overwrite the files in `results/`; change `--out` to keep them. Training writes `config.json`, checkpoints and `vecnormalize.pkl` to `--out`.
 
 | Output | Command |
 |---|---|
@@ -42,4 +44,4 @@ python scripts/pen/draw_signature.py --policy runs/residual --video results/sign
 | `results/preview.png`, `results/signature_frames.png`, `results/stop_cases.png` | MuJoCo renders; no script in the repository yet |
 | `docs/figures/overview.png` | hand-written `overview.svg` from crops of `results/` images, rendered at 2x with headless Chrome |
 
-The trained policy is not in the repository (`runs/` is ignored), so the residual rows need the training run first.
+The trained policy is not in the repository. It is attached to release [v0.1.0](https://github.com/clementdumeril/ur7e-block-tower/releases/tag/v0.1.0).

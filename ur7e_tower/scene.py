@@ -1,9 +1,14 @@
-"""MuJoCo model: UR5e arm (kinematic stand-in for the UR7e), Robotiq Hand-E and the objects of a task."""
+"""MuJoCo model of the lab cell: arm, Robotiq Hand-E gripper with its wrist camera, and the objects of a task.
+
+The arm is the UR5e of MuJoCo Menagerie, which has the kinematics of the UR7e. A task gives its objects as a
+<worldbody>; build_model() adds the gripper, the actuators and the wrist force sensor.
+"""
 
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import mujoco
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 UR_DIR = ROOT / "assets" / "mujoco_menagerie" / "universal_robots_ur5e"
@@ -18,23 +23,21 @@ ARM_JOINTS = (
 )
 ARM_ACTUATORS = ("shoulder_pan", "shoulder_lift", "elbow", "wrist_1", "wrist_2", "wrist_3")
 
-# Lab cell (EECS 106A, UR7e): the table surface sits 0.275 m below the robot base, and the gripper
-# envelope is 0.065 x 0.065 x 0.17 m centered 0.10 m from the flange. The UR7e has the UR5e kinematics.
-BASE_HEIGHT = 0.275
+BASE_HEIGHT = 0.275  # robot base above the table, m
 
-# Robotiq Hand-E with the lab fingers: 60 mm fingers, 2 x 25 mm stroke, fingertips 160 mm below the flange
-# (measured on the lab gripper), so a 100 mm body.
+# Robotiq Hand-E with the lab fingers, m. Heights are measured from the flange; the fingertips are 160 mm below it.
 HANDE_BODY = 0.10
 HANDE_RADIUS = 0.0325
 FINGER_LEN = 0.06
-MAX_OPEN = 0.025
+MAX_OPEN = 0.025  # travel of each finger
 GRIP_SPEED = 0.1  # m/s per finger, within the Hand-E range of 0.02 to 0.15
-TCP_Z = HANDE_BODY + FINGER_LEN - 0.012
-PAD = (0.004, 0.009, FINGER_LEN / 2)
+TCP_Z = HANDE_BODY + FINGER_LEN - 0.012  # the TCP is 12 mm above the fingertips
+PAD = (0.004, 0.009, FINGER_LEN / 2)  # half sizes of a finger
 
 # Logitech C922 on the wrist: 0.13 m off the tool axis, looking along it (lab static TF).
 CAMERA_POS = (-0.025, 0.13, 0.0)
 
+# The pads have torsional and rolling friction (condim 6), or an object held off its center of mass pivots in the grasp.
 GRIPPER_XML = f"""
 <body name="hande" gravcomp="1">
   <inertial mass="1.0" pos="0 0 {HANDE_BODY / 2}" diaginertia="0.003 0.003 0.0015"/>
@@ -81,6 +84,7 @@ EXTRA_XML = """
 
 
 def build_xml(world_xml: str) -> str:
+    """The Menagerie arm with the gripper on its flange, plus the children of `world_xml` in the world."""
     xml_path = UR_DIR / "ur5e.xml"
     if not xml_path.exists():
         raise FileNotFoundError(f"{xml_path} missing: run python scripts/fetch_assets.py")
@@ -126,3 +130,21 @@ def build_xml(world_xml: str) -> str:
 
 def build_model(world_xml: str) -> mujoco.MjModel:
     return mujoco.MjModel.from_xml_string(build_xml(world_xml))
+
+
+def stiffen_arm(model: mujoco.MjModel) -> np.ndarray:
+    """Raises the arm's servo gains and returns its actuator ids. Menagerie's gains lag the target by centimeters;
+    the real arm tracks servoL closely."""
+    ids = np.array([model.actuator(n).id for n in ARM_ACTUATORS])
+    for i in ids:
+        kp, kv = (10000.0, 300.0) if model.actuator_forcerange[i, 1] > 100 else (2000.0, 60.0)
+        model.actuator_gainprm[i, 0] = kp
+        model.actuator_biasprm[i, 1:3] = (-kp, -kv)
+    return ids
+
+
+def solver_failed(data: mujoco.MjData) -> bool:
+    """Whether MuJoCo met a bad state since the last mj_resetData. It then resets the state by itself."""
+    return any(data.warning[w].number > 0 for w in (mujoco.mjtWarning.mjWARN_BADQACC,
+                                                    mujoco.mjtWarning.mjWARN_BADQVEL,
+                                                    mujoco.mjtWarning.mjWARN_BADQPOS))

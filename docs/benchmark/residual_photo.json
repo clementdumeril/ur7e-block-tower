@@ -1,0 +1,26 @@
+{
+  "source": "runs/tower_v5/final_model.zip",
+  "commit": "a294ae3",
+  "seed": 10000,
+  "noiseless": false,
+  "noise_scale": 1.0,
+  "wrist_camera": true,
+  "blocks": "photo",
+  "towers": 200,
+  "full_tower": 0.97,
+  "full_tower_ci95": [
+    0.936,
+    0.986
+  ],
+  "stage0_success": 0.985,
+  "stage1_success": 0.9847715736040609,
+  "place_err_mm": [
+    1.72,
+    2.17
+  ],
+  "mean_height_cm": 13.84,
+  "failures": {
+    "stage1:timeout": 3,
+    "stage0:timeout": 3
+  }
+}

@@ -3,9 +3,16 @@ __pycache__/
 *.pyc
 .pytest_cache/
 assets/mujoco_menagerie/
-runs/
+# trained models, except the numpy export of the residual policy
+runs/*
+!runs/tower_v6/
+runs/tower_v6/*
+!runs/tower_v6/config.json
+!runs/tower_v6/policy.npz
 results/*.mp4
 assets/lab/
 MUJOCO_LOG.TXT
 results/*.log
 *.egg-info/
+build/
+.ruff_cache/

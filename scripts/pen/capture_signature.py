@@ -1,4 +1,4 @@
-"""Sign with the mouse or a trackpad; Enter saves the strokes, C clears, Esc quits.
+"""Record a signature with the mouse or a trackpad: Enter saves it, C clears, Esc quits.
 
 python scripts/pen/capture_signature.py --out examples/my_signature.json
 """
@@ -10,8 +10,9 @@ from pathlib import Path
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path("examples/my_signature.json"))
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0],
+                                 formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    ap.add_argument("--out", type=Path, default=Path("examples/my_signature.json"), help="strokes, json")
     args = ap.parse_args()
 
     strokes, current = [], []

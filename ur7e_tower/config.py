@@ -1,7 +1,11 @@
-"""Environment settings, block sizes, and the --config files of the training scripts."""
+"""Environment settings, block sizes, and the --config files of the training scripts.
+
+Units are m, rad, s, kg and N. A (low, high) pair is a range drawn from uniformly at every reset. Positions are in
+the world frame: the table top is z = 0 and the robot base stands above the origin.
+"""
 
 import argparse
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -9,11 +13,13 @@ import numpy as np
 
 @dataclass
 class EnvConfig:
+    """Pen task (ur7e_tower/pen/env.py)."""
+
     control_dt: float = 0.05
     sim_dt: float = 0.002
     episode_steps: int = 160
 
-    # Action scaling: one step moves the TCP target by at most max_dpos and turns it by max_dyaw.
+    # One action moves the TCP target by at most max_dpos per axis and turns it by at most max_dyaw.
     max_dpos: float = 0.015
     max_dyaw: float = 0.15
     target_lo: tuple = (0.25, -0.35, 0.03)
@@ -31,12 +37,12 @@ class EnvConfig:
     post_depth: tuple = (0.020, 0.050)
     bridge_half_span: tuple = (0.035, 0.050)
     bottle_radius: tuple = (0.030, 0.045)
-    finger_clearance: float = 0.012
+    finger_clearance: float = 0.012  # between the post and the inner edge of the fingers
 
-    start_above: tuple = (0.10, 0.20)
+    start_above: tuple = (0.10, 0.20)  # TCP start height over the pen
     start_xy_spread: float = 0.10
 
-    # Error of the pen pose estimate from the camera, drawn once per episode.
+    # Standard deviation of the camera estimate's error, drawn once per episode.
     pos_noise: float = 0.003
     yaw_noise: float = float(np.deg2rad(4.0))
     size_noise: float = 0.0005
@@ -44,33 +50,34 @@ class EnvConfig:
     grip_force: tuple = (8.0, 20.0)
     pen_friction: tuple = (0.4, 1.0)
     pad_friction: tuple = (0.6, 1.2)
-    latency_prob: float = 0.3
+    latency_prob: float = 0.3  # share of episodes where actions arrive one step late
 
-    stop_force: float = 25.0
+    stop_force: float = 25.0  # contact force that triggers a protective stop
 
     lift_height: float = 0.08
     hold_steps: int = 3
 
     def noiseless(self) -> "EnvConfig":
-        cfg = EnvConfig(**{k: getattr(self, k) for k in self.__dataclass_fields__})
-        cfg.pos_noise = cfg.yaw_noise = cfg.size_noise = 0.0
-        cfg.latency_prob = 0.0
-        return cfg
+        """A copy with exact estimates and no latency."""
+        return replace(self, pos_noise=0.0, yaw_noise=0.0, size_noise=0.0, latency_prob=0.0)
 
 
 @dataclass
 class TowerConfig:
+    """Tower task (ur7e_tower/tower_env.py)."""
+
     control_dt: float = 0.05
     sim_dt: float = 0.002
     episode_steps: int = 160
 
+    # One action moves the TCP target by at most max_dpos per axis and turns it by at most max_dyaw.
     max_dpos: float = 0.015
     max_dyaw: float = 0.15
     target_lo: tuple = (0.25, -0.35, 0.02)
     target_hi: tuple = (0.75, 0.35, 0.45)
 
-    # Lab blocks, bottom to top: (width, height) of a square footprint, estimated from a photo. Measure
-    # yours. The base is wider than the 50 mm Hand-E stroke, so it stays where it is and the tower goes on it.
+    # Blocks, bottom to top: (width, height) with a square footprint. These defaults were estimated from a photo;
+    # MEASURED_BLOCKS below are the real ones. The base is wider than the 50 mm Hand-E stroke, so it never moves.
     base_size: tuple = (0.050, 0.050)
     mid_size: tuple = (0.040, 0.050)
     top_size: tuple = (0.035, 0.040)
@@ -78,6 +85,7 @@ class TowerConfig:
     block_mass: tuple = (0.015, 0.060)
     block_friction: tuple = (0.4, 0.9)
 
+    # Where the blocks stand on the table, and the least distance between two centers.
     xy_lo: tuple = (0.38, -0.18)
     xy_hi: tuple = (0.60, 0.18)
     min_gap: float = 0.10
@@ -85,100 +93,87 @@ class TowerConfig:
     # Stage 0 puts the middle block on the base, stage 1 the top block on the middle one. In stage 1 the
     # middle block starts where an imperfect first placement would have left it.
     stage_probs: tuple = (0.5, 0.5)
-    stack_offset: float = 0.004
-    stack_yaw: float = float(np.deg2rad(5.0))
+    stack_offset: float = 0.004  # largest offset
+    stack_yaw: float = float(np.deg2rad(5.0))  # standard deviation
 
+    # Start of the TCP: around the held block, start_above over the tallest block...
     start_above: tuple = (0.08, 0.16)
     start_xy_spread: float = 0.10
-    # Share of resets that start over the target instead of over the held block, start_over_target_above over the
-    # tallest block: where the arm is after its own placement, when stage 1 follows stage 0. tower_sac_41150365
-    # started only over the held block, built the first block 52-85 % of the time from the reset and the second
-    # 0-14 % after its own first: from over the tower it closed on nothing or hovered there until the time ran out.
+    # ... or, with this probability, over the target, where the arm is when stage 1 follows its own stage 0.
     start_over_target: float = 0.5
     start_over_target_above: tuple = (0.02, 0.16)
 
-    # Grasp height: the fingertips stay this far above the bottom of the block, and so above the table.
+    # Grasp height: the fingertips stay this far above the bottom of the block...
     finger_above_bottom: float = 0.015
-    # ... or higher on a block taller than the fingers, so the palm stays this far above its top. With the bottom
-    # rule alone the palm pressed the measured black block (80 mm, fingers 60 mm) into the table: the script
-    # stopped 9/30 times, tower_sac_41216771 4M 20/60 (the real arm got grasp_raise 10 mm for it). None: off.
+    # ... or higher, so that the palm stays this far above the top of a block taller than the fingers (None: off).
     palm_above_top: float | None = 0.012
 
+    # First camera estimate, drawn once per block and stage: standard deviations.
     pos_noise: float = 0.003
     yaw_noise: float = float(np.deg2rad(4.0))
     size_noise: float = 0.0005
     force_noise: float = 0.3
-    # Wrist camera: a second, closer estimate of a block once the TCP is within wrist_radius of its first
-    # estimate and at most wrist_max_height above it. Drawn once per block and stage, it replaces the first.
+    # Wrist camera: a closer estimate that replaces the first one when the TCP comes within wrist_radius of it
+    # horizontally and at most wrist_max_height above it. Also drawn once per block and stage.
     wrist_camera: bool = True
     wrist_radius: float = 0.01
     wrist_max_height: float = 0.25
     wrist_pos_noise: float = 0.001
     wrist_yaw_noise: float = float(np.deg2rad(1.5))
 
-    # The elapsed fraction of the episode in the observation (obs[27]); 0 when off. Off: the curriculum restarts
-    # the clock at every handover, and tower_sac_41037952 used it to tell where it was in the task. With the
-    # clock at 0 it closed the gripper as soon as it was handed over above the block, too high, and from the
-    # plain reset it waited at the grasp for ~90 steps (deterministic: 20/30 from the reset, 0/30 with the
-    # clock held at 0). On the real arm the pace differs from the sim anyway.
+    # obs[27], one of: the carry flag (tower_env.carry_latch), the elapsed fraction of the episode, or 0.
+    # Without the flag, the open gripper over the tower looks the same before the pick and after the placement.
+    # The clock is off because a policy can time its actions on it instead of looking at the block.
     time_in_obs: bool = False
-    # obs[27] says whether the gripper has closed on the held block this stage (carry_latch), in place of the
-    # clock. Without it, the gripper open above the tower looked the same after a placement as with the block
-    # never picked: tower_sac_41097733 closed on nothing above the block, flew to the tower, opened there and
-    # hovered (phase-1 starts 0 % for 4 h); its critic valued that above going down to the block (2.8 vs 2.4).
     carry_in_obs: bool = True
 
     grip_force: tuple = (10.0, 20.0)
     pad_friction: tuple = (0.6, 1.2)
-    latency_prob: float = 0.3
+    latency_prob: float = 0.3  # share of episodes where actions arrive one step late
 
-    stop_force: float = 25.0
-    # MuJoCo noslip passes, the scene's 5. Divergent grasps (block speeds up to 1e8 m/s, seen by the learned
-    # policies as protective stops) came from stale mass-derived constants, fixed in TowerEnv._randomize; with
-    # that fix, 99 of 100 noisy grasps with 5, 93 with 0.
-    noslip_iterations: int = 5
+    stop_force: float = 25.0  # contact force that triggers a protective stop
+    noslip_iterations: int = 5  # MuJoCo solver passes against slow slip in the grasp
 
+    # Success: placed within these tolerances, released and cleared by clear_height, for hold_steps steps.
     place_tol: float = 0.008
     place_yaw_tol: float = float(np.deg2rad(10.0))
     clear_height: float = 0.01
     hold_steps: int = 3
 
-    # Reward shaping discount, the PPO gamma, and a penalty when the episode runs out of steps. The defaults are
-    # those the residual policies were trained with; the end-to-end curriculum uses 0.995 and 3.0, else hovering
-    # until the time limit pays as much as trying a grasp 70 steps from success.
+    # Reward: the discount in the shaping term, equal to the learner's gamma, and the cost of running out of time.
+    # The defaults are those of the residual policies. The end-to-end scripts set both: with a short horizon and a
+    # free timeout, hovering until the end is worth as much as trying a grasp.
     shaping_gamma: float = 0.98
     timeout_penalty: float = 0.0
 
     def noiseless(self) -> "TowerConfig":
-        cfg = TowerConfig(**{k: getattr(self, k) for k in self.__dataclass_fields__})
-        cfg.pos_noise = cfg.yaw_noise = cfg.size_noise = cfg.force_noise = 0.0
-        cfg.wrist_pos_noise = cfg.wrist_yaw_noise = 0.0
-        cfg.latency_prob = 0.0
-        return cfg
+        """A copy with exact estimates and no latency."""
+        return replace(self, pos_noise=0.0, yaw_noise=0.0, size_noise=0.0, force_noise=0.0, wrist_pos_noise=0.0,
+                       wrist_yaw_noise=0.0, latency_prob=0.0)
 
 
-# The lab blocks as measured: (width, height), m. TowerConfig's defaults are the earlier estimates from a photo.
+# The lab blocks as measured: (width, height).
 MEASURED_BLOCKS = {"base_size": (0.05, 0.05), "mid_size": (0.04, 0.08), "top_size": (0.035, 0.03)}
 
 
-def random_blocks(rng) -> dict:
-    """Square blocks, (width, height): the base wider, the held ones within the 50 mm Hand-E stroke."""
+def random_blocks(rng: np.random.Generator) -> dict:
+    """TowerConfig sizes for one random tower: the held blocks stay within the 50 mm Hand-E stroke."""
     return {"base_size": (rng.uniform(0.040, 0.060), rng.uniform(0.025, 0.080)),
             "mid_size": (rng.uniform(0.025, 0.044), rng.uniform(0.025, 0.080)),
             "top_size": (rng.uniform(0.025, 0.044), rng.uniform(0.025, 0.060))}
 
 
 def block_sizes(values) -> dict:
-    """TowerConfig fields from six numbers: width and height of the base, middle and top blocks."""
+    """TowerConfig sizes from six numbers: width and height of the base, middle and top blocks."""
     return {"base_size": tuple(values[0:2]), "mid_size": tuple(values[2:4]), "top_size": tuple(values[4:6])}
 
 
-def from_dict(cls, values: dict):
+def from_dict(cls: type, values: dict):
     """A config from JSON or YAML values, where tuples come back as lists. Unknown fields raise TypeError."""
     return cls(**{k: tuple(v) if isinstance(v, list) else v for k, v in values.items()})
 
 
-def parse_args(ap: argparse.ArgumentParser):
+def parse_args(ap: argparse.ArgumentParser) -> argparse.Namespace:
     """Command line on top of an optional --config YAML file with two blocks: `train`, the script's own flags,
     and `env`, config fields (returned as args.env)."""
     ap.add_argument("--config", type=Path, help="yaml file, see configs/; flags override it")

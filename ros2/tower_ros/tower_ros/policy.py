@@ -29,7 +29,8 @@ RESIDUAL_SCALE = np.array([0.5, 0.5, 0.5, 0.5, 0.3])  # ResidualTowerEnv scale
 
 @dataclass
 class SimConfig:
-    """The TowerConfig fields the observation, the action and ScriptedStack read, as trained (config.json)."""
+    """The TowerConfig fields the observation, the action and ScriptedStack read, as trained (config.json).
+    The defaults are those of tower_v6."""
     control_dt: float = 0.05
     episode_steps: int = 160
     max_dpos: float = 0.015
@@ -37,18 +38,19 @@ class SimConfig:
     target_lo: tuple = (0.25, -0.35, 0.02)
     target_hi: tuple = (0.75, 0.35, 0.45)
     finger_above_bottom: float = 0.015
-    palm_above_top: float | None = None  # TowerConfig.palm_above_top; None (bottom rule only) for older runs
+    palm_above_top: float | None = None  # not in tower_v6; None: grasp finger_above_bottom + grasp_raise
     wrist_camera: bool = True
     wrist_radius: float = 0.01
     wrist_max_height: float = 0.25
     start_above: tuple = (0.08, 0.16)
     xy_lo: tuple = (0.38, -0.18)
     xy_hi: tuple = (0.60, 0.18)
-    time_in_obs: bool = True  # runs from before the field (tower_v6) had the clock in obs[27]
-    carry_in_obs: bool = False  # TowerConfig.carry_in_obs, the carry latch in obs[27]; False for older runs
+    time_in_obs: bool = True  # not in tower_v6, which has the clock in obs[27]
+    carry_in_obs: bool = False  # not in tower_v6; newer runs have the carry latch in obs[27]
 
     @classmethod
     def from_run(cls, run_dir) -> "SimConfig":
+        """From <run_dir>/config.json; fields missing there keep the defaults above."""
         path = Path(run_dir) / "config.json"
         if not path.exists():
             return cls()
@@ -64,6 +66,7 @@ def down_rotation(yaw: float) -> np.ndarray:
 
 
 def rot_z(a: float) -> np.ndarray:
+    """Rotation about the vertical."""
     c, s = math.cos(a), math.sin(a)
     return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
 
@@ -99,6 +102,7 @@ class PolicyFrame:
         return tcp, wrap_pi(tool.yaw + self.finger_axis_yaw + self.yaw)
 
     def tool_from_tcp(self, tcp, yaw: float) -> ToolPose:
+        """The inverse of tcp_from_tool."""
         p = self.to_base(tcp) - [0.0, 0.0, TIP_BELOW_TCP]
         return ToolPose(float(p[0]), float(p[1]), float(p[2]), wrap_pi(yaw - self.finger_axis_yaw - self.yaw))
 
@@ -218,6 +222,7 @@ def residual_obs(obs: np.ndarray, base_action, phase: int) -> np.ndarray:
 
 
 def total_action(base_action, residual, scale=RESIDUAL_SCALE) -> np.ndarray:
+    """Script action plus the scaled residual, both (5,): xyz, yaw, gripper, each in [-1, 1]."""
     return np.clip(np.asarray(base_action, float) + np.asarray(scale) * np.asarray(residual, float), -1.0, 1.0)
 
 

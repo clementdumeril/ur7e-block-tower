@@ -1,0 +1,30 @@
+{
+  "source": "runs/tower_sac_41577803/best/best_model.zip",
+  "commit": "a294ae3",
+  "seed": 10000,
+  "noiseless": false,
+  "noise_scale": 1.0,
+  "wrist_camera": true,
+  "blocks": "measured",
+  "towers": 200,
+  "full_tower": 0.575,
+  "full_tower_ci95": [
+    0.506,
+    0.641
+  ],
+  "stage0_success": 0.605,
+  "stage1_success": 0.9504132231404959,
+  "place_err_mm": [
+    3.06,
+    2.21
+  ],
+  "mean_height_cm": 13.8,
+  "failures": {
+    "stage0:stop": 40,
+    "stage0:timeout": 29,
+    "stage0:toppled": 9,
+    "stage1:timeout": 5,
+    "stage0:knocked": 1,
+    "stage1:stop": 1
+  }
+}

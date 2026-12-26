@@ -5,7 +5,7 @@ the dry run and the unit tests. Per stage (black on green, then red on black):
 
   coarse          estimate from the start pose; a stage already stacked (a run stopped by the e-stop and
                   started again) is skipped
-  closeup_held    camera above the held block, second estimate (the sim's wrist close-up: 52 % -> 93 %)
+  closeup_held    camera above the held block, second estimate, as the sim's wrist close-up
   above_held      fingertips pre_grasp above the block top
   grasp_descent   straight down to finger_above_bottom over the block bottom, at least table_clearance
   close           /toggle_gripper
@@ -30,6 +30,7 @@ class TowerAbort(RuntimeError):
 
 @dataclass
 class TowerParams:
+    """Heights, speeds and thresholds of the script (m, rad, m/s, N); all are ROS parameters of the tower node."""
     # wrist_3_link (the flange) to fingertips: 0.16 measured on the lab Hand-E. Too short puts the
     # fingers into the table, so check it on the arm.
     gripper_length: float = 0.16
@@ -62,6 +63,7 @@ class Robot:
     """What the script needs from the arm. Every call returns once the motion is over."""
 
     def go_start(self, label: str) -> None:
+        """Planned move to the pose the arm had when the node started."""
         raise NotImplementedError
 
     def estimate(self, colors, close: bool) -> dict:
@@ -74,6 +76,7 @@ class Robot:
         raise NotImplementedError
 
     def zero_wrench(self) -> None:
+        """Take the force at rest as the zero of the next stop_force."""
         raise NotImplementedError
 
     def gripper(self, close: bool, label: str) -> None:
@@ -81,6 +84,8 @@ class Robot:
 
 
 class TowerScript:
+    """Runs the stages on a Robot. `phases` keeps the names of the phases done."""
+
     def __init__(self, robot: Robot, params: TowerParams = None, log=print):
         self.r = robot
         self.p = params or TowerParams()
@@ -102,6 +107,7 @@ class TowerScript:
         return final
 
     def stack(self, held: str, target: str):
+        """One stage: pick `held` and release it on `target`, or skip it if it is already there."""
         p, r = self.p, self.r
         self.phase("coarse", f"{held} on {target}")
         r.go_start("start pose for the coarse estimate")
@@ -184,6 +190,7 @@ class TowerScript:
         return est[color]
 
     def _refine(self, est: dict, color: str, old: BlockEstimate) -> BlockEstimate:
+        """The close-up in place of the coarse estimate, unless it jumped: then it is probably another object."""
         new = self._need(est, color)
         dxy = math.hypot(new.x - old.x, new.y - old.y)
         dz = new.top - old.top

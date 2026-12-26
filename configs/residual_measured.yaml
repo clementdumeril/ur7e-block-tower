@@ -1,8 +1,15 @@
-# tower_v5 fine-tuned on the measured blocks (tower_v6): results/tower_residual_measured.json.
+# tower_v6: tower_v5 fine-tuned on the measured blocks.
+# Result: results/tower_residual_measured.json
+# The original run had no palm_above_top, added later for the 80 mm block; here it keeps its default.
 train:
   task: tower
   residual: true
-  resume: runs/tower_v5  # its observation settings come with it
-  block_sizes: [0.05, 0.05, 0.04, 0.08, 0.035, 0.03]
+  resume: runs/tower_v5  # the rest of its environment comes with it
   timesteps: 500000
   n_envs: 32
+  seed: 0
+env:
+  base_size: [0.05, 0.05]  # (width, height), m
+  mid_size: [0.04, 0.08]
+  top_size: [0.035, 0.03]
+  start_over_target: 0.0

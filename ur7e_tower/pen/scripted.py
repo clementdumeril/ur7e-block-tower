@@ -1,4 +1,4 @@
-"""Hand-written grasp on the same estimate the policy sees: the baseline the RL policy has to beat."""
+"""Hand-written pen grasp on the same estimate the policy sees: the baseline a learned policy has to beat."""
 
 import numpy as np
 
@@ -6,6 +6,10 @@ from ur7e_tower.pen.env import wrap_pi
 
 
 class ScriptedGrasp:
+    """script(env) -> action. Phases: 0 above the pen, 1 down to the grasp, 2 close, 3 lift.
+
+    approach, lift: heights above the grasp, m. settle_steps: steps at the grasp before closing."""
+
     def __init__(self, approach: float = 0.08, lift: float = 0.15, settle_steps: int = 4, close_steps: int = 8):
         self.approach = approach
         self.lift = lift
@@ -18,6 +22,7 @@ class ScriptedGrasp:
         self.timer = 0
 
     def __call__(self, env) -> np.ndarray:
+        """The next action (5,), from the env's estimates and commanded TCP target only."""
         e = env.unwrapped
         cfg = e.cfg
         # Tip on the TCP -y side, away from the wrist camera.

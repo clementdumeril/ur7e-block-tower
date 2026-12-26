@@ -1,6 +1,6 @@
-# Continuous and about twice as fast, for a demo or a video. Load it after tower.yaml:
+# Continuous (no Enter) and faster, for a demo or a video. Load it after tower.yaml:
 #   ros2 run tower_ros tower --ros-args --params-file <config>/tower.yaml --params-file <config>/tower_fast.yaml
-# The touchdown keeps 1 cm/s: that is what lets it stop at 3 N.
+# The touchdown stays at 1 cm/s and the force limits do not change.
 
 tower:
   ros__parameters:

@@ -5,7 +5,7 @@ Per stage, outside the control loop (MoveIt-planned moves, step mode asks before
   close-ups       wrist camera 0.30 m above the held block, then above the target, averaged estimates
   sim start       TCP over the held block, 12 cm above the highest block, as TowerEnv starts a stage
 Then the loop, one period per control_dt * time_scale: the 29 TowerEnv values, ScriptedStack's action and
-phase (pensig's own script, reading a StageState), the network, total = clip(script + scale * residual),
+phase (the simulation's own script, reading a StageState), the network, total = clip(script + scale * residual),
 target TCP += a[:3] * 0.015 m and yaw += a[3] * 0.15 rad (speed capped, clipped to the sim workspace and
 a base_link box), MoveIt /compute_ik seeded with the last command, one point on
 /scaled_joint_trajectory_controller/joint_trajectory reached at the end of the period.

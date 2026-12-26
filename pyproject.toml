@@ -1,5 +1,5 @@
 [project]
-name = "pensig"
+name = "ur7e-tower"
 version = "0.1.0"
 description = "MuJoCo replica of a UR7e cell and RL (PPO) for stacking a three-block tower, with a ROS 2 package for the real arm"
 requires-python = ">=3.10"
@@ -12,10 +12,14 @@ dependencies = [
     "torch",
     "imageio",
     "imageio-ffmpeg",
+    "matplotlib",
+    "pillow",
+    "pyyaml",
+    "tensorboard",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "tensorboard"]
+dev = ["pytest"]
 
-[tool.setuptools]
-packages = ["pensig"]
+[tool.setuptools.packages.find]
+include = ["ur7e_tower*"]

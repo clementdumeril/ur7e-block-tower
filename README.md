@@ -15,29 +15,29 @@ A MuJoCo replica of a lab UR7e cell (Robotiq Hand-E, wrist camera, wrist force s
 ## How it works
 
 - Perception: block poses come from a camera estimate with error (3 mm, 4 deg), replaced by a wrist-camera close-up (1 mm, 1.5 deg) once the gripper is above the block.
-- Scripted stack ([`tower_scripted.py`](pensig/tower_scripted.py)): pick and carry, then a slow touchdown that stops on the wrist force.
-- Residual RL ([`residual.py`](pensig/residual.py)): PPO (Stable-Baselines3) learns a bounded correction on the script's action, with a potential-based reward and the wrist force in the observation; damped least-squares IK at 20 Hz, and a protective stop on excess force, as on the real arm.
-- End-to-end RL ([`train_tower_sac.py`](scripts/train_tower_sac.py), [`rlpd.py`](pensig/rlpd.py)): SAC with the script's episodes in half of every batch and a cloning term on them, episodes started from states saved along scripted runs, one phase earlier each time the deterministic policy succeeds from every start in use ([`curriculum.py`](pensig/curriculum.py)). [What it took](docs/RESULTS.md#end-to-end-sac).
+- Scripted stack ([`scripted_stack.py`](ur7e_tower/scripted_stack.py)): pick and carry, then a slow touchdown that stops on the wrist force.
+- Residual RL ([`residual.py`](ur7e_tower/residual.py)): PPO (Stable-Baselines3) learns a bounded correction on the script's action, with a potential-based reward and the wrist force in the observation; damped least-squares IK at 20 Hz, and a protective stop on excess force, as on the real arm.
+- End-to-end RL ([`train_sac.py`](scripts/train_sac.py), [`demo_sac.py`](ur7e_tower/demo_sac.py)): SAC with the script's episodes in half of every batch and a cloning term on them, episodes started from states saved along scripted runs, one phase earlier each time the deterministic policy succeeds from every start in use ([`curriculum.py`](ur7e_tower/curriculum.py)). [What it took](docs/RESULTS.md#end-to-end-sac).
 - Real arm ([`ros2/tower_ros`](ros2/tower_ros)): the policy exported to numpy, the same 42 observations as in simulation, the wrist RealSense and force-torque sensor; `tower` runs the scripted stack alone.
 
 ## Run it
 
-Python 3.10+, MuJoCo 3.2+. The UR5e model (same kinematics as the UR7e) is downloaded from MuJoCo Menagerie, not redistributed. The Python package is called `pensig`, its original name from the earlier pen task in this repository.
+Python 3.10+, MuJoCo 3.2+. The UR5e model (same kinematics as the UR7e) is downloaded from MuJoCo Menagerie, not redistributed.
 
 ```bash
 pip install -e ".[dev]" && python scripts/fetch_assets.py && python -m pytest -q
-python scripts/evaluate_tower.py --scripted --episodes 200 --block-sizes 0.05 0.05 0.04 0.08 0.035 0.03
-# the 83 % policy: residual PPO on the photo-estimated sizes, then 500k steps on the measured ones
-python scripts/train.py --task tower --residual --timesteps 4000000 --out runs/tower_v5
-python scripts/train.py --task tower --residual --block-sizes 0.05 0.05 0.04 0.08 0.035 0.03 --resume runs/tower_v5/final_model.zip --timesteps 500000 --out runs/tower_v6
-python scripts/evaluate_tower.py --residual --policy runs/tower_v6/final_model.zip --episodes 200 --block-sizes 0.05 0.05 0.04 0.08 0.035 0.03
+python scripts/evaluate.py --scripted --episodes 200
+python scripts/evaluate.py --policy runs/tower_v6 --episodes 200
+# train the residual policy: 500k steps on the photo-estimated sizes, then 500k on the measured ones
+python scripts/train_ppo.py --config configs/residual_photo.yaml --out runs/tower_v5
+python scripts/train_ppo.py --config configs/residual_measured.yaml --out runs/tower_v6_new
 ```
 
 The end-to-end policy (32 cores, about 4.5 h to the best checkpoint):
 
 ```bash
-python scripts/train_tower_sac.py --out runs/tower_sac --n-envs 32 --buffer 12000000 --max-minutes 780
-python scripts/train_tower_sac.py --eval-only runs/tower_sac/best/best_model.zip --eval-towers 100
+python scripts/train_sac.py --config configs/sac.yaml --out runs/tower_sac
+python scripts/evaluate.py --policy runs/tower_sac/best --episodes 100
 ```
 
 On the lab arm: [`ros2/tower_ros/README.md`](ros2/tower_ros/README.md).

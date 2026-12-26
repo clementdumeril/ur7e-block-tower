@@ -221,10 +221,9 @@ def test_numpy_policy_matches_sb3(tmp_path):
     pytest.importorskip("stable_baselines3")
     if not (RUN / "final_model.zip").exists():
         pytest.skip("runs/tower_v6 not here")
-    sys.path.insert(0, str(ROOT / "scripts"))
-    from export_tower_policy import export
+    from ur7e_tower.checkpoints import export_numpy, load_run
 
-    export(RUN, tmp_path / "policy.npz")
+    export_numpy(load_run(RUN), tmp_path / "policy.npz")
     mine, sb3 = NumpyPolicy(tmp_path / "policy.npz"), load_policy(RUN / "final_model.zip")
     rng = np.random.default_rng(0)
     for _ in range(20):
@@ -234,12 +233,12 @@ def test_numpy_policy_matches_sb3(tmp_path):
 
 # ---------------------------------------------------------------- against the sim itself
 
-def test_constants_match_pensig():
+def test_constants_match_the_simulation():
     pytest.importorskip("mujoco")
-    import pensig.tower as tower
-    from pensig.config import TowerConfig
-    from pensig.residual import ResidualTowerEnv
-    from pensig.scene import MAX_OPEN as SIM_MAX_OPEN
+    import ur7e_tower.tower_env as tower
+    from ur7e_tower.config import TowerConfig
+    from ur7e_tower.residual import ResidualTowerEnv
+    from ur7e_tower.scene import MAX_OPEN as SIM_MAX_OPEN
 
     assert TIP_BELOW_TCP == pytest.approx(tower.TIP_BELOW_TCP)
     assert MAX_OPEN == SIM_MAX_OPEN
@@ -257,8 +256,8 @@ def test_obs_and_trigger_match_tower_env():
     """Noiseless TowerEnv driven by the script: a StageState fed with the env's TCP, force and lift flag
     gives the same 29 values, the same wrist flags and the same commanded target at every step."""
     pytest.importorskip("mujoco")
-    from pensig.config import TowerConfig
-    from pensig.tower import TowerEnv
+    from ur7e_tower.config import TowerConfig
+    from ur7e_tower.tower_env import TowerEnv
 
     sim = TowerConfig().noiseless()
     sim.mid_size, sim.top_size = (0.04, 0.08), (0.035, 0.03)

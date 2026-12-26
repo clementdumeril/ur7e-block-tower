@@ -1,4 +1,4 @@
-"""The phase logic of pensig/tower_scripted.py (ScriptedStack) for the real arm.
+"""The phase logic of ur7e_tower/scripted_stack.py (ScriptedStack) for the real arm.
 
 It is written against a small robot interface so the same code drives the arm (tower_node.TowerRobot),
 the dry run and the unit tests. Per stage (black on green, then red on black):

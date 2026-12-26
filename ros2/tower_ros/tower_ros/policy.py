@@ -1,10 +1,10 @@
-"""The residual PPO tower policy (pensig/residual.py ResidualTowerEnv) on the real arm, free of ROS.
+"""The residual PPO tower policy (ur7e_tower/residual.py ResidualTowerEnv) on the real arm, free of ROS.
 
 The sim's world frame has the table at z = 0 and the arm base at the origin; its TCP is a point 12 mm above
 the fingertips and its yaw is the direction the fingers close along. PolicyFrame maps base_link and the
 fingertip ToolPose of tower_ros.geometry to that frame, StageState holds what TowerEnv knows during a stage
 (estimates, wrist close-up flags, commanded target, force) and is also the object ScriptedStack reads, so
-the script logic is pensig's own.
+the script logic is the simulation's own.
 """
 
 import json
@@ -18,9 +18,9 @@ import numpy as np
 
 from tower_ros.geometry import BLOCKS, BlockEstimate, ToolPose, wrap_pi, wrap_quarter
 
-# pensig/tower.py and pensig/scene.py, copied so this module imports without MuJoCo (the tests compare them).
+# ur7e_tower/tower_env.py and scene.py, copied so this module imports without MuJoCo (the tests compare them).
 TIP_BELOW_TCP = 0.012  # HANDE_BODY + FINGER_LEN - TCP_Z: the sim TCP is this far above the fingertips
-FINGER_LEN = 0.06  # pensig/scene.py, palm to fingertips
+FINGER_LEN = 0.06  # ur7e_tower/scene.py, palm to fingertips
 MAX_OPEN = 0.025  # Hand-E stroke per finger
 OBS_CENTER = np.array([0.5, 0.0, 0.1])
 N_PHASES = 8  # ScriptedStack phases, one-hot in the residual observation
@@ -58,7 +58,7 @@ class SimConfig:
 
 
 def down_rotation(yaw: float) -> np.ndarray:
-    """pensig.ik.down_rotation: the sim TCP frame, pointing down, x (the closing axis) at `yaw`."""
+    """ur7e_tower.ik.down_rotation: the sim TCP frame, pointing down, x (the closing axis) at `yaw`."""
     c, s = math.cos(yaw), math.sin(yaw)
     return np.array([[c, s, 0.0], [s, -c, 0.0], [0.0, 0.0, -1.0]])
 
@@ -283,7 +283,7 @@ def closing_on_block(tcp, est_grasp, tol: float = 0.015) -> bool:
 
 
 def carry_latch(carried: bool, closed: bool, tcp, est_grasp, tol: float = 0.015) -> bool:
-    """pensig.tower.carry_latch: set when closed at the grasp estimate, cleared when opened there."""
+    """ur7e_tower.tower_env.carry_latch: set when closed at the grasp estimate, cleared when opened there."""
     if closing_on_block(tcp, est_grasp, tol):
         return bool(closed)
     return carried
@@ -292,7 +292,7 @@ def carry_latch(carried: bool, closed: bool, tcp, est_grasp, tol: float = 0.015)
 # ---------------------------------------------------------------- the trained network
 
 class NumpyPolicy:
-    """The PPO actor as exported by scripts/export_tower_policy.py: VecNormalize statistics, tanh MLP and the
+    """The PPO actor as exported by scripts/export_policy.py: VecNormalize statistics, tanh MLP and the
     deterministic action (the Gaussian mean, clipped to [-1, 1] as SB3's predict does). Runs without torch."""
 
     def __init__(self, path):
@@ -319,7 +319,7 @@ class NumpyPolicy:
 
 
 def load_policy(path):
-    """policy.npz (numpy, no torch), or final_model.zip with its vecnormalize.pkl as scripts/evaluate.py."""
+    """policy.npz (numpy, no torch), or final_model.zip with its vecnormalize.pkl."""
     path = Path(path)
     if path.suffix == ".npz":
         return NumpyPolicy(path)
@@ -355,20 +355,24 @@ def resolve_repo(path: str = "") -> Path:
 
 
 def scripted_stack_class(repo=None):
-    """pensig.tower_scripted.ScriptedStack, the script itself. pensig.tower needs MuJoCo, and ScriptedStack
-    only takes TIP_BELOW_TCP and wrap_quarter from it, so without MuJoCo those two come from here."""
+    """ur7e_tower.scripted_stack.ScriptedStack, the script itself. ur7e_tower.tower_env needs MuJoCo, and
+    ScriptedStack only takes TIP_BELOW_TCP and wrap_quarter from it, so without MuJoCo those two come from here."""
     if repo is not None and str(repo) not in sys.path:
         sys.path.insert(0, str(repo))
-    import pensig  # noqa: F401  (pensig not found: set `repo` to the ur7e-block-tower checkout)
+    try:
+        import ur7e_tower  # noqa: F401
+    except ImportError:
+        raise ImportError(f"no ur7e_tower package in {repo}: set `repo` to an up-to-date ur7e-block-tower checkout "
+                          "(older ones call the package pensig)") from None
 
     try:
-        import pensig.tower  # noqa: F401
+        import ur7e_tower.tower_env  # noqa: F401
     except ImportError:
-        stub = types.ModuleType("pensig.tower")
+        stub = types.ModuleType("ur7e_tower.tower_env")
         stub.TIP_BELOW_TCP = TIP_BELOW_TCP
         stub.wrap_quarter = wrap_quarter
-        sys.modules["pensig.tower"] = stub
-    from pensig.tower_scripted import ScriptedStack
+        sys.modules["ur7e_tower.tower_env"] = stub
+    from ur7e_tower.scripted_stack import ScriptedStack
 
     return ScriptedStack
 

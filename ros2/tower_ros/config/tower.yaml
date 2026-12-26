@@ -63,8 +63,8 @@ tower:
 
 tower_policy:
   ros__parameters:
-    repo: ""                 # pensig checkout; empty: ~/ur7e-block-tower, else ~/ur-pen-signature
-    policy: runs/tower_v6/policy.npz  # from scripts/export_tower_policy.py; final_model.zip needs torch + SB3
+    repo: ""                 # ur7e-block-tower checkout; empty: ~/ur7e-block-tower, else ~/ur-pen-signature
+    policy: runs/tower_v6/policy.npz  # from scripts/export_policy.py; final_model.zip needs torch + SB3
     step: true               # Enter before each planned move and before each stage's loop
     dry_run: false           # IK and log only, the fingertips "follow" the command exactly
     stages: 2

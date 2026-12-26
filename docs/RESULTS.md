@@ -5,8 +5,8 @@ Back to the [README](../README.md).
 ## Method
 
 - Perception. Block poses come from a camera estimate with error (3 mm, 4 deg), replaced by a wrist-camera close-up (1 mm, 1.5 deg) once the gripper is above the block. The green block is wider than the 50 mm Hand-E stroke, so it stays in place as the base.
-- Scripted stack ([`tower_scripted.py`](../pensig/tower_scripted.py)): pick and carry, going down only on the wrist estimate, then a touchdown at 6 cm/s and 1 cm/s over the last 12 mm that stops on the wrist force, like `moveUntilContact`.
-- Learning ([`residual.py`](../pensig/residual.py), `ResidualTowerEnv`): PPO (Stable-Baselines3) learns a bounded correction on top of the script, with a potential-based reward and the wrist force in the observation. Damped least-squares IK turns the TCP target into joint commands at 20 Hz, and a protective stop ends the episode when the gripper or a block presses too hard, as on the real arm.
+- Scripted stack ([`scripted_stack.py`](../ur7e_tower/scripted_stack.py)): pick and carry, going down only on the wrist estimate, then a touchdown at 6 cm/s and 1 cm/s over the last 12 mm that stops on the wrist force, like `moveUntilContact`.
+- Learning ([`residual.py`](../ur7e_tower/residual.py), `ResidualTowerEnv`): PPO (Stable-Baselines3) learns a bounded correction on top of the script, with a potential-based reward and the wrist force in the observation. Damped least-squares IK turns the TCP target into joint commands at 20 Hz, and a protective stop ends the episode when the gripper or a block presses too hard, as on the real arm.
 - Real arm ([`ros2/tower_ros`](../ros2/tower_ros)): `tower_policy` runs the PPO policy exported to numpy on the UR7e, with the same 42 observations as in simulation, MoveIt IK, the wrist RealSense and the wrist force-torque sensor. It waits for the arm to reach each command and stops on a tracking error or a contact force above the limit. `tower` runs the scripted stack alone.
 
 ## Residual PPO and scripted stack
@@ -39,7 +39,7 @@ On the real UR7e, the scripted stack placed black on green on its first run in s
 
 ## End-to-end PPO, no script at run time
 
-From the plain reset, PPO never finds a placement, so it never sees a success to learn from. [`train_tower_curriculum.py`](../scripts/train_tower_curriculum.py) starts episodes partway through the task, from states saved along scripted runs, and moves the start one phase earlier once the policy succeeds from there ([`curriculum.py`](../pensig/curriculum.py); start states from demonstrations as in Nair et al. 2018 and Salimans and Chen 2018, reverse curriculum as in Florensa et al. 2017). Block sizes are random at every reset.
+From the plain reset, PPO never finds a placement, so it never sees a success to learn from. [`train_ppo_curriculum.py`](../scripts/train_ppo_curriculum.py) starts episodes partway through the task, from states saved along scripted runs, and moves the start one phase earlier once the policy succeeds from there ([`curriculum.py`](../ur7e_tower/curriculum.py); start states from demonstrations as in Nair et al. 2018 and Salimans and Chen 2018, reverse curriculum as in Florensa et al. 2017). Block sizes are random at every reset.
 
 First run on the Savio cluster, 26M steps in 11 h, 50 episodes from each start phase (from the run's evaluation log, not committed):
 
@@ -53,7 +53,7 @@ The policy learned the end of the task alone and passed the carry and lift phase
 
 Why: the residual policy needs the script at run time. The goal is one network that picks and stacks alone.
 
-How ([`train_tower_sac.py`](../scripts/train_tower_sac.py), [`rlpd.py`](../pensig/rlpd.py)):
+How ([`train_sac.py`](../scripts/train_sac.py), [`demo_sac.py`](../ur7e_tower/demo_sac.py)):
 
 - SAC, off-policy, so failures and 2000 scripted episodes are reused: half of every batch comes from the script (RLPD, Ball et al. 2023), with a cloning term on that half (TD3+BC, Fujimoto and Gu 2021). The actor starts as a copy of the script.
 - Start-state curriculum as above, gated on the deterministic policy, the one the arm runs.
@@ -86,7 +86,7 @@ Latest run, with the taller grasp and SAC-Lite (13 h, 8.9M steps; [`tower_sac_li
 
 The stop collapse is gone (after 6M steps, 15-25 % of the plain-reset first blocks end in a stop instead of 97-100 %), but towers still slide after 7M steps while the entropy coefficient keeps rising (0.005 to 0.018); `best/` keeps the peak. Nearly all failures of the best checkpoint are on the first block: 18 protective stops and 15 timeouts out of 100.
 
-Six consecutive seeds, not picked ([`tower_grid_gif.py`](../scripts/tower_grid_gif.py)). Measured blocks, SAC (3 of 6), then the scripted stack on the same seeds (6 of 6), then SAC on random sizes (4 of 6):
+Six consecutive seeds, not picked ([`render_gif.py`](../scripts/render_gif.py)). Measured blocks, SAC (3 of 6), then the scripted stack on the same seeds (6 of 6), then SAC on random sizes (4 of 6):
 
 ![SAC, measured blocks](../media/tower_sac_measured.gif)
 
@@ -108,14 +108,14 @@ Six consecutive seeds, not picked ([`tower_grid_gif.py`](../scripts/tower_grid_g
 
 | Path | Role |
 |---|---|
-| [`scene.py`](../pensig/scene.py) | UR5e from Menagerie, Hand-E with the lab fingers (fingertips 16 cm below the flange), wrist camera, lab pedestal |
-| [`tower.py`](../pensig/tower.py) | Gymnasium env: blocks, camera and wrist estimates, wrist force, reward, protective stop |
-| [`tower_scripted.py`](../pensig/tower_scripted.py) | scripted pick, carry and force-stopped touchdown |
-| [`ik.py`](../pensig/ik.py), [`residual.py`](../pensig/residual.py) | damped least-squares IK; env where PPO learns a correction on the script |
-| [`curriculum.py`](../pensig/curriculum.py) | episodes started partway by the script, for the end-to-end policy |
+| [`scene.py`](../ur7e_tower/scene.py) | UR5e from Menagerie, Hand-E with the lab fingers (fingertips 16 cm below the flange), wrist camera, lab pedestal |
+| [`tower_env.py`](../ur7e_tower/tower_env.py) | Gymnasium env: blocks, camera and wrist estimates, wrist force, reward, protective stop |
+| [`scripted_stack.py`](../ur7e_tower/scripted_stack.py) | scripted pick, carry and force-stopped touchdown |
+| [`ik.py`](../ur7e_tower/ik.py), [`residual.py`](../ur7e_tower/residual.py) | damped least-squares IK; env where PPO learns a correction on the script |
+| [`curriculum.py`](../ur7e_tower/curriculum.py) | episodes started partway by the script, for the end-to-end policy |
 | [`ros2/tower_ros`](../ros2/tower_ros) | perception, scripted tower and policy nodes for the real UR7e |
 | [`scripts/`](../scripts) | train, evaluate, export the policy, world-model planning, cluster jobs |
 
 ## Earlier task in this repository
 
-The repository started with a pen grasp and signature in the same cell (release [v0.1.0](https://github.com/clementdumeril/ur7e-block-tower/releases/tag/v0.1.0)). That code is still in `pensig/env.py`, `scripted.py` and `draw.py`, which is why the package is called `pensig`; see [REPRODUCING.md](REPRODUCING.md) and [SIMULATION_NOTES.md](SIMULATION_NOTES.md).
+The repository started with a pen grasp and signature in the same cell (release [v0.1.0](https://github.com/clementdumeril/ur7e-block-tower/releases/tag/v0.1.0)). That code is in [`ur7e_tower/pen`](../ur7e_tower/pen); see [REPRODUCING.md](REPRODUCING.md) and [SIMULATION_NOTES.md](SIMULATION_NOTES.md).

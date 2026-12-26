@@ -1,0 +1,9 @@
+# Residual PPO on block sizes estimated from a photo (tower_v5): results/tower_residual_noisy.json.
+train:
+  task: tower
+  residual: true
+  timesteps: 500000
+  n_envs: 8
+env:  # the observation of these runs: the episode clock in obs[27], no carry flag
+  time_in_obs: true
+  carry_in_obs: false

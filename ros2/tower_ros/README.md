@@ -1,6 +1,6 @@
 # tower_ros
 
-The scripted block tower from `pensig/tower_scripted.py` on the lab UR7e: black on green, then red on black.
+The scripted block tower from `ur7e_tower/scripted_stack.py` on the lab UR7e: black on green, then red on black.
 It uses the lab cell's interfaces (MoveIt IK and planning, `/toggle_gripper`, the wrist RealSense) and adds a
 close-up estimate from the wrist camera before each descent and a touchdown that stops on the wrist force.
 
@@ -51,7 +51,7 @@ skipped, so the tower goes on where it stopped. The gripper state is kept in `~/
 ## Policy
 
 `tower_policy` runs the residual PPO policy (`runs/tower_v6`, trained on the measured blocks) instead of
-the script: pensig's ScriptedStack action plus the network's correction, one MoveIt IK point per period on
+the script: the ScriptedStack action plus the network's correction, one MoveIt IK point per period on
 the trajectory controller. In sim it builds 83 % of towers against 91.5 % for the script, so this is an
 experiment; `tower` stays the reliable way.
 
@@ -60,7 +60,7 @@ Once, on the dev machine, export the network to numpy (no torch or MuJoCo needed
 `~/ur7e-block-tower`, else `~/ur-pen-signature`, the repository's earlier name):
 
 ```
-python scripts/export_tower_policy.py runs/tower_v6
+python scripts/export_policy.py runs/tower_v6
 ```
 
 Run, dry run first (IK every step, the fingertips assumed to follow the command and to touch down on the

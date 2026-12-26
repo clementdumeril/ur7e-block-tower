@@ -1,0 +1,5 @@
+# End-to-end PPO with the start-state curriculum: the table in docs/RESULTS.md.
+train:
+  timesteps: 30000000
+  max_minutes: 750
+  n_envs: 32

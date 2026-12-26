@@ -1,0 +1,6 @@
+# End-to-end SAC with scripted demonstrations (tower_sac_41577803): results/tower_sac_lite_eval.json.
+train:
+  timesteps: 30000000
+  max_minutes: 780  # reached first, at 8.9M steps
+  n_envs: 32
+  buffer: 12000000  # larger than the run, so nothing is overwritten

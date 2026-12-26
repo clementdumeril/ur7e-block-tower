@@ -1,10 +1,11 @@
 import numpy as np
 import pytest
 
-from pensig.config import TowerConfig
-from pensig.residual import ResidualTowerEnv
-from pensig.tower import BLOCKS, TowerEnv
-from pensig.tower_scripted import ScriptedStack
+from ur7e_tower.config import TowerConfig
+from ur7e_tower.evaluation import ScriptPolicy, evaluate_towers, run_episode
+from ur7e_tower.residual import ResidualTowerEnv
+from ur7e_tower.scripted_stack import ScriptedStack
+from ur7e_tower.tower_env import BLOCKS, TowerEnv
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +44,6 @@ def test_no_clock_in_the_observation():
 def test_carry_flag_in_the_observation():
     """obs[27]: 0 until the script closes on the block, then 1, still 1 once the gripper opens over the tower.
     Closing high above the block does not set it."""
-    from pensig.tower_scripted import ScriptedStack
     e = TowerEnv(TowerConfig().noiseless())
     e.reset(seed=3, options={"stage": 0})
     script, seen = ScriptedStack(), []
@@ -69,24 +69,8 @@ def test_residual_obs_shape():
 
 
 def test_scripted_tower_without_noise(env):
-    policy = ScriptedStack()
-    towers = 0
-    for seed in range(10):
-        env.reset(seed=100 + seed, options={"stage": 0})
-        built = 0
-        for stage in (0, 1):
-            if stage == 1:
-                env.next_stage()
-            policy.reset()
-            done = False
-            while not done:
-                _, _, term, trunc, info = env.step(policy(env))
-                done = term or trunc
-            if not info["is_success"]:
-                break
-            built += 1
-        towers += built == 2
-    assert towers >= 8
+    towers = evaluate_towers(env, ScriptPolicy(ScriptedStack()), 10, seed=100)
+    assert sum(t["built"] for t in towers) >= 8
 
 
 def test_wrist_estimate_before_descent():
@@ -103,7 +87,7 @@ def test_wrist_estimate_before_descent():
 
 
 def test_script_start_hands_over_at_phase():
-    from pensig.curriculum import ScriptStart, frontier
+    from ur7e_tower.curriculum import ScriptStart, frontier
 
     assert [frontier(k) for k in (0, 7, 8, 9)] == [7, 0, -1, -1]
     w = ScriptStart(TowerEnv(TowerConfig()), seed=3)
@@ -115,8 +99,22 @@ def test_script_start_hands_over_at_phase():
     assert "start_phase" in info
 
 
+def test_script_start_seeds_the_env_it_wraps():
+    """The same seed gives the same episodes, seeded by the constructor or by reset, whatever was played before."""
+    from ur7e_tower.curriculum import ScriptStart
+
+    def episodes(w, seed=None):
+        w.set_level(9)
+        obs = [w.reset(seed=seed)[0]] + [w.reset()[0] for _ in range(4)]
+        return np.array(obs)
+
+    w = ScriptStart(TowerEnv(TowerConfig()), seed=7)
+    np.testing.assert_array_equal(episodes(w), episodes(ScriptStart(TowerEnv(TowerConfig()), seed=7)))
+    np.testing.assert_array_equal(episodes(w, seed=8), episodes(w, seed=8))
+
+
 def test_stage_one_follows_the_policys_own_stage_zero():
-    from pensig.curriculum import ScriptStart
+    from ur7e_tower.curriculum import ScriptStart
 
     w = ScriptStart(TowerEnv(TowerConfig()), seed=4, chain=1.0)
     w.fixed_phase = 6  # the script opens and lifts: success within a few steps
@@ -140,8 +138,8 @@ def test_demo_buffer_mixes_batches_and_critic_has_layernorm():
     from stable_baselines3 import SAC
     from torch import nn
 
-    from pensig.curriculum import ScriptStart
-    from pensig.rlpd import DemoMixBuffer, LNSACPolicy
+    from ur7e_tower.curriculum import ScriptStart
+    from ur7e_tower.demo_sac import DemoMixBuffer, LNSACPolicy
 
     w = ScriptStart(TowerEnv(TowerConfig()), seed=5)
     demo, wins = w.script_episodes(1)
@@ -160,8 +158,8 @@ def test_demo_sac_clones_the_script_and_trains_with_the_bc_term():
     pytest.importorskip("stable_baselines3")
     import torch
 
-    from pensig.curriculum import ScriptStart
-    from pensig.rlpd import DemoMixBuffer, DemoSAC, LNSACPolicy
+    from ur7e_tower.curriculum import ScriptStart
+    from ur7e_tower.demo_sac import DemoMixBuffer, DemoSAC, LNSACPolicy
 
     torch.manual_seed(0)
     w = ScriptStart(TowerEnv(TowerConfig()), seed=5)
@@ -187,8 +185,8 @@ def test_critic_target_leaves_the_entropy_out_without_backup():
     pytest.importorskip("stable_baselines3")
     import torch
 
-    from pensig.curriculum import ScriptStart
-    from pensig.rlpd import DemoMixBuffer, DemoSAC, LNSACPolicy
+    from ur7e_tower.curriculum import ScriptStart
+    from ur7e_tower.demo_sac import DemoMixBuffer, DemoSAC, LNSACPolicy
 
     w = ScriptStart(TowerEnv(TowerConfig()), seed=5)
     demo, _ = w.script_episodes(1)
@@ -209,21 +207,16 @@ def test_critic_target_leaves_the_entropy_out_without_backup():
 def test_grasp_clears_the_palm_on_a_tall_block():
     """The measured black block (80 mm) is taller than the fingers (60 mm): the grasp rises so the palm stays
     palm_above_top over it, and the script builds the tower without a protective stop."""
-    from pensig.scene import FINGER_LEN
-    from pensig.tower import TIP_BELOW_TCP, finger_above_bottom
+    from ur7e_tower.scene import FINGER_LEN
+    from ur7e_tower.tower_env import TIP_BELOW_TCP, finger_above_bottom
 
     cfg = TowerConfig()
     assert finger_above_bottom(cfg, 0.04) == cfg.finger_above_bottom
     assert finger_above_bottom(cfg, 0.08) == pytest.approx(0.08 - FINGER_LEN + cfg.palm_above_top)
     cfg.mid_size = (0.04, 0.08)
     env = TowerEnv(cfg)
-    script = ScriptedStack()
     for seed in range(3):
-        env.reset(seed=seed, options={"stage": 0})
-        script.reset()
+        obs, _ = env.reset(seed=seed, options={"stage": 0})
         assert env.grasp_z_off == pytest.approx(TIP_BELOW_TCP + finger_above_bottom(cfg, env.est_size[1]))
-        done = False
-        while not done:
-            _, _, term, trunc, info = env.step(script(env))
-            done = term or trunc
+        info = run_episode(env, ScriptPolicy(ScriptedStack()), obs)
         assert info["is_success"], info
